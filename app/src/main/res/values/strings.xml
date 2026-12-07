@@ -36,8 +36,7 @@
     <string name="mesh_stop">Matikan mesh</string>
     <string name="permission_warning">Akses radio belum lengkap. Mesh tidak bisa menemukan HP lain.</string>
     <string name="permission_fix">Perbaiki izin</string>
-    <string name="coming_soon">Grup, SOS, dan absen akan tersedia di versi berikutnya.</string>
-    <string name="open_chat">Buka chat</string>
+    <string name="coming_soon">SOS dan absen akan tersedia di versi berikutnya.</string>
     <string name="peers_summary">%1$d HP tersambung</string>
 
     <!-- Status mesh -->
@@ -46,17 +45,75 @@
     <string name="status_unsupported">HP ini tidak mendukung mesh Bluetooth</string>
 
     <!-- Chat -->
-    <string name="chat_title">Chat sekitar</string>
-    <string name="chat_empty">Belum ada pesan. Tulis pesan di bawah untuk dikirim ke HP di sekitar.</string>
+    <string name="chat_empty">Belum ada pesan di grup ini. Tulis pesan di bawah untuk dikirim ke anggota yang ada di sekitar.</string>
     <string name="chat_hint">Tulis pesan</string>
     <string name="chat_send">Kirim</string>
     <string name="chat_me">Kamu</string>
     <string name="chat_mesh_off">Mesh mati. Nyalakan mesh dari layar utama.</string>
-    <string name="peers_none">Belum ada HP lain yang tersambung.</string>
-    <string name="peers_connected">Tersambung (%1$d): %2$s</string>
+    <string name="peers_none">Belum ada anggota grup yang tersambung.</string>
+    <string name="peers_connected">Anggota tersambung (%1$d): %2$s</string>
     <string name="peer_unnamed">tanpa nama</string>
     <string name="msg_sending">Mengirim…</string>
     <string name="msg_delivered">Terkirim</string>
     <string name="msg_failed">Gagal terkirim. Tidak ada HP yang menerima.</string>
     <string name="version_label">Versi %1$s</string>
+
+    <!-- Grup di home -->
+    <string name="groups_heading">Grup</string>
+    <string name="groups_empty">Kamu belum ikut grup. Buat grup baru, atau gabung lewat QR dari ketua grup.</string>
+    <string name="groups_create">Buat grup</string>
+    <string name="groups_join">Gabung grup</string>
+    <string name="group_row">%1$s</string>
+    <string name="group_row_owner">%1$s (ketua)</string>
+    <string name="group_row_description">Buka grup %1$s</string>
+
+    <!-- Buat grup -->
+    <string name="create_title">Buat grup</string>
+    <string name="create_intro">Kamu jadi ketua grup. Setelah dibuat, tunjukkan QR undangan ke anggota supaya mereka bisa gabung.</string>
+    <string name="group_name_label">Nama grup. Contoh: RT 03 Kampung Baru</string>
+    <string name="group_name_error_empty">Nama grup belum diisi.</string>
+    <string name="group_name_error_too_long">Nama grup terlalu panjang. Maksimal %1$d karakter.</string>
+    <string name="create_button">Buat grup</string>
+
+    <!-- Gabung grup -->
+    <string name="join_title">Gabung grup</string>
+    <string name="join_intro">Minta ketua atau anggota grup menampilkan QR undangan, lalu pindai di sini.</string>
+    <string name="join_scan">Pindai QR</string>
+    <string name="join_paste_heading">Atau tempel kode undangan</string>
+    <string name="join_paste_hint">Dipakai bila kamera tidak bisa memindai. Kode diawali siagamesh:1:</string>
+    <string name="join_button">Gabung dengan kode</string>
+    <string name="join_error_invalid">Kode undangan tidak dikenali. Periksa kodenya atau pindai ulang QR.</string>
+    <string name="join_already">Kamu sudah ada di grup ini.</string>
+
+    <!-- Pemindai QR -->
+    <string name="scan_hint">Arahkan kamera ke QR undangan grup.</string>
+    <string name="scan_cancel">Batal</string>
+    <string name="scan_grant">Izinkan kamera</string>
+    <string name="scan_denied">Izin kamera ditolak. Tutup layar ini lalu tempel kode undangan secara manual.</string>
+    <string name="scan_denied_settings">Izin kamera diblokir. Buka pengaturan untuk mengizinkan, atau tempel kode undangan secara manual.</string>
+    <string name="scan_no_camera">Kamera tidak bisa dibuka. Tempel kode undangan secara manual.</string>
+    <string name="scan_open_settings">Buka pengaturan</string>
+
+    <!-- Info grup -->
+    <string name="group_info">Info grup</string>
+    <string name="group_open_chat">Buka chat</string>
+    <string name="group_role_owner">Kamu ketua grup ini</string>
+    <string name="group_role_member">Ketua: %1$s</string>
+    <string name="group_role_unknown_owner">ID %1$s</string>
+    <string name="invite_heading">Undang anggota</string>
+    <string name="invite_body">Minta anggota baru memindai QR ini lewat menu Gabung grup.</string>
+    <string name="invite_warning">Siapa pun yang memindai QR ini bisa masuk dan membaca grup. Tunjukkan hanya kepada orang yang kamu percaya. Ini cocok untuk RT atau keluarga, bukan grup terbuka.</string>
+    <string name="qr_description">QR undangan grup</string>
+    <string name="invite_copy">Salin kode undangan</string>
+    <string name="invite_copied">Kode undangan disalin.</string>
+    <string name="members_heading">Anggota yang terlihat</string>
+    <string name="members_none">Belum ada anggota lain yang terlihat.</string>
+    <string name="member_connected">%1$s — tersambung</string>
+    <string name="member_offline">%1$s — tidak tersambung</string>
+    <string name="leave_button">Keluar dari grup</string>
+    <string name="leave_title">Keluar dari %1$s?</string>
+    <string name="leave_message">Riwayat chat grup ini di HP ini dihapus. Untuk masuk lagi, kamu perlu QR undangan baru.</string>
+    <string name="leave_confirm">Keluar</string>
+    <string name="leave_cancel">Batal</string>
+    <string name="group_missing">Grup tidak ditemukan.</string>
 </resources>

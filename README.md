@@ -4,7 +4,7 @@ Aplikasi mesh offline Android (BLE + Wi-Fi Direct) untuk situasi bencana, RT, da
 
 Arah produk dekat Covatom, tetapi UI dan kode dibuat sendiri — bukan salinan merek atau asetnya.
 
-**Status:** Fase 1 (BLE dekat) — profil lokal, izin radio, foreground service mesh, dan chat antar HP lewat BLE (advertise, scan, GATT, ack + kirim ulang). Grup, QR, SOS, dan absen belum ada.
+**Status:** Fase 2 (grup + QR) — buat grup, undang lewat QR, dan chat grup terenkripsi (AES-GCM) antar HP lewat BLE. SOS dan absen belum ada.
 
 ## Build
 
@@ -23,6 +23,16 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 - Package: `dev.kukerjain.siagamesh`
 - Target APK di bawah 3 MB, ringan di HP RAM 2 GB
 - Transport: BLE mesh + Wi-Fi Direct
+- Crypto: `javax.crypto` bawaan (AES-256-GCM per grup, key pair ECDH P-256 per perangkat)
+- QR: ZXing core (satu-satunya library) + camera2 untuk memindai
+
+## Keamanan grup (batas MVP)
+
+- Undangan QR berisi channel key grup. Siapa pun yang memindainya bisa masuk dan membaca grup, jadi tunjukkan hanya ke orang yang dipercaya. Cocok untuk RT atau keluarga, bukan grup terbuka.
+- Semua paket (hello, chat, ack) dienkripsi dan header-nya ikut diautentikasi. Paket dari grup lain atau yang diubah dibuang.
+- Semua anggota berbagi satu key, jadi anggota bisa menyamar sebagai anggota lain. Tanda tangan per pengirim belum ada.
+- Channel key dan private key perangkat disimpan di penyimpanan privat app (backup dimatikan), belum di Android Keystore.
+- Pesan lama yang diputar ulang setelah app restart belum dideteksi.
 
 ## Fitur per fase
 

@@ -12,4 +12,10 @@
     <color name="warn">#8A4B00</color>
     <color name="warn_bg">#FFF1DC</color>
     <color name="danger">#B3261E</color>
+
+    <!-- SOS: merah dan putih tetap di terang maupun gelap supaya selalu dikenali. Putih di atas merah ≥ 6:1. -->
+    <color name="sos_bg">#B3261E</color>
+    <color name="sos_bg_pressed">#7F1913</color>
+    <color name="sos_screen">#8C1D18</color>
+    <color name="sos_text">#FFFFFF</color>
 </resources>

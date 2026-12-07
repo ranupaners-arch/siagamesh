@@ -6,7 +6,13 @@ import java.nio.ByteBuffer
 enum class PacketType(val code: Int) {
     HELLO(1),
     CHAT(2),
-    ACK(3);
+    ACK(3),
+    /** Siaran darurat dari anggota. Body: nama pengirim. */
+    SOS(4),
+    /** Poll absen dari ketua. Body: nama ketua. msgId poll dipakai sebagai pollId. */
+    ABSEN(5),
+    /** Jawaban anggota untuk poll absen. Body: pollId (8 byte) + status (1 byte). */
+    ABSEN_REPLY(6);
 
     companion object {
         fun fromCode(code: Int): PacketType? = entries.firstOrNull { it.code == code }

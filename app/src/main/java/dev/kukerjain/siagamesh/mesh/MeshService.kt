@@ -32,7 +32,7 @@ class MeshService : Service() {
         return try {
             goForeground()
             running = true
-            val current = engine ?: MeshEngine(applicationContext, ProfileStore(this), app.groups, app.identity, store)
+            val current = engine ?: MeshEngine(applicationContext, ProfileStore(this), app.groups, app.identity, store, app.alerts)
                 .also { engine = it; it.start() }
             current.refresh()
             START_STICKY
@@ -127,6 +127,20 @@ class MeshService : Service() {
             val e = engine ?: return false
             e.sendChat(groupId, text)
             return true
+        }
+
+        fun sendSos(groupId: String): MeshEngine.SosResult =
+            engine?.sendSos(groupId) ?: MeshEngine.SosResult.MESH_OFF
+
+        fun cancelSos(groupId: String) {
+            engine?.cancelSos(groupId)
+        }
+
+        /** @return false bila bukan ketua grup ini atau mesh mati. */
+        fun startAbsen(groupId: String): Boolean = engine?.startAbsen(groupId) ?: false
+
+        fun replyAbsen(groupId: String, pollId: Long, status: AbsenStatus) {
+            engine?.replyAbsen(groupId, pollId, status)
         }
 
         /** Beri tahu mesh bahwa daftar grup berubah (bila mesh sedang jalan). */

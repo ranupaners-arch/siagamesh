@@ -1,12 +1,16 @@
 package dev.kukerjain.siagamesh
 
+import android.app.Activity
 import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.os.Build
+import android.os.Bundle
 import dev.kukerjain.siagamesh.crypto.Identity
 import dev.kukerjain.siagamesh.group.GroupStore
+import dev.kukerjain.siagamesh.mesh.Alerts
+import dev.kukerjain.siagamesh.mesh.MeshService
 import dev.kukerjain.siagamesh.storage.PrefsStorage
 
 class SiagaMeshApp : Application() {
@@ -17,8 +21,27 @@ class SiagaMeshApp : Application() {
     /** Key pair ECDH perangkat. */
     val identity: Identity by lazy { Identity(PrefsStorage(this, "identity")) }
 
+    /** Alarm SOS dan notifikasi absen. */
+    val alerts: Alerts by lazy { Alerts(this, MeshService.store) }
+
+    private var startedActivities = 0
+
+    /** Ada activity app ini yang sedang terlihat. Hanya diubah dari thread utama. */
+    @Volatile
+    var isForeground = false
+        private set
+
     override fun onCreate() {
         super.onCreate()
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            override fun onActivityStarted(activity: Activity) { startedActivities++; isForeground = true }
+            override fun onActivityStopped(activity: Activity) { startedActivities--; isForeground = startedActivities > 0 }
+            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+            override fun onActivityResumed(activity: Activity) = Unit
+            override fun onActivityPaused(activity: Activity) = Unit
+            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+            override fun onActivityDestroyed(activity: Activity) = Unit
+        })
         createNotificationChannels()
     }
 
@@ -34,10 +57,31 @@ class SiagaMeshApp : Application() {
             setShowBadge(false)
         }
         manager.createNotificationChannel(meshStatus)
+
+        // Suara SOS diputar sendiri oleh Alerts (stream alarm), jadi channel dibuat senyap.
+        val sos = NotificationChannel(
+            CHANNEL_SOS,
+            getString(R.string.channel_sos),
+            NotificationManager.IMPORTANCE_HIGH,
+        ).apply {
+            description = getString(R.string.channel_sos_desc)
+            setSound(null, null)
+            enableVibration(false)
+        }
+        manager.createNotificationChannel(sos)
+
+        val absen = NotificationChannel(
+            CHANNEL_ABSEN,
+            getString(R.string.channel_absen),
+            NotificationManager.IMPORTANCE_HIGH,
+        ).apply { description = getString(R.string.channel_absen_desc) }
+        manager.createNotificationChannel(absen)
     }
 
     companion object {
         const val CHANNEL_MESH_STATUS = "mesh_status"
+        const val CHANNEL_SOS = "sos"
+        const val CHANNEL_ABSEN = "absen"
     }
 }
 

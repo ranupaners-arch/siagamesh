@@ -116,4 +116,56 @@
     <string name="leave_confirm">Keluar</string>
     <string name="leave_cancel">Batal</string>
     <string name="group_missing">Grup tidak ditemukan.</string>
+
+    <!-- SOS -->
+    <string name="sos_button">SOS (tahan 1 detik)</string>
+    <string name="sos_holding">Tahan terus…</string>
+    <string name="sos_hint">Tekan dan tahan tombol SOS selama 1 detik.</string>
+    <string name="sos_confirm_title">Kirim SOS ke %1$s?</string>
+    <string name="sos_confirm_message">Semua anggota grup yang terjangkau akan mendapat alarm keras di HP mereka. Kirim hanya bila kamu butuh bantuan darurat.</string>
+    <string name="sos_confirm_send">Kirim SOS</string>
+    <string name="sos_confirm_cancel">Batal</string>
+    <string name="sos_sent_none">SOS dikirim. Belum ada HP yang menerima. SOS terus diulang.</string>
+    <string name="sos_sent_count">SOS dikirim. %1$d HP sudah menerima.</string>
+    <string name="sos_ended_none">SOS berhenti diulang. Tidak ada HP yang menerima.</string>
+    <string name="sos_ended_count">SOS berhenti diulang. %1$d HP sudah menerima.</string>
+    <string name="sos_cancel">Hentikan SOS</string>
+    <string name="sos_mesh_off">Mesh mati, SOS tidak bisa dikirim. Nyalakan mesh dan Bluetooth.</string>
+    <string name="sos_already">SOS sebelumnya masih berjalan.</string>
+    <string name="sos_screen_title">SOS</string>
+    <string name="sos_from">%1$s butuh bantuan!</string>
+    <string name="sos_detail">Grup %1$s, pukul %2$s</string>
+    <string name="sos_more">Ada %1$d SOS lain yang belum dimatikan</string>
+    <string name="sos_open_chat">Buka chat grup</string>
+    <string name="sos_dismiss">Matikan alarm</string>
+    <string name="notif_sos_title">SOS dari %1$s</string>
+    <string name="notif_sos_text">Grup %1$s butuh bantuan. Ketuk untuk membuka.</string>
+    <string name="channel_sos">SOS</string>
+    <string name="channel_sos_desc">Alarm darurat dari anggota grup.</string>
+
+    <!-- Absen -->
+    <string name="absen_button">Absen</string>
+    <string name="absen_button_new">Absen (baru)</string>
+    <string name="absen_title">Absen %1$s</string>
+    <string name="absen_none_owner">Belum ada absen. Tekan tombol di bawah untuk menanyakan kabar semua anggota.</string>
+    <string name="absen_none_member">Belum ada absen dari ketua.</string>
+    <string name="absen_info_member">Absen dari %1$s, pukul %2$s. Pilih kabarmu.</string>
+    <string name="absen_info_owner">Absen dikirim pukul %1$s.</string>
+    <string name="absen_start">Mulai absen</string>
+    <string name="absen_start_again">Kirim absen baru</string>
+    <string name="absen_mesh_off">Mesh mati, absen tidak bisa dikirim. Nyalakan mesh dan Bluetooth.</string>
+    <string name="absen_safe">Aman</string>
+    <string name="absen_need_help">Butuh bantuan</string>
+    <string name="absen_mine_safe_sent">Jawabanmu: Aman. Sudah diterima ketua.</string>
+    <string name="absen_mine_safe_wait">Jawabanmu: Aman. Belum diterima ketua, terus dicoba.</string>
+    <string name="absen_mine_help_sent">Jawabanmu: Butuh bantuan. Sudah diterima ketua.</string>
+    <string name="absen_mine_help_wait">Jawabanmu: Butuh bantuan. Belum diterima ketua, terus dicoba.</string>
+    <string name="absen_mine_none">Kamu belum menjawab.</string>
+    <string name="absen_sum_help">Butuh bantuan: %1$d</string>
+    <string name="absen_sum_safe">Aman: %1$d</string>
+    <string name="absen_sum_pending">Belum jawab: %1$d</string>
+    <string name="notif_absen_title">Absen grup %1$s</string>
+    <string name="notif_absen_text">%1$s menanyakan kabarmu. Ketuk untuk menjawab.</string>
+    <string name="channel_absen">Absen</string>
+    <string name="channel_absen_desc">Pertanyaan absen dari ketua grup.</string>
 </resources>

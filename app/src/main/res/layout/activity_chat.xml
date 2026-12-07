@@ -44,6 +44,63 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content" />
 
+    <!-- SOS selalu terlihat: tekan tahan 1 detik, lalu konfirmasi -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/sos_button"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="2"
+            android:background="@drawable/bg_button_sos"
+            android:minHeight="64dp"
+            android:text="@string/sos_button"
+            android:textColor="@color/sos_text"
+            android:textSize="20sp" />
+
+        <Button
+            android:id="@+id/absen_button"
+            style="@style/Widget.SiagaMesh.Button.Secondary"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:minHeight="64dp"
+            android:text="@string/absen_button" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/sos_status_box"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:background="@drawable/bg_warning"
+        android:orientation="vertical"
+        android:padding="12dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/sos_status"
+            style="@style/Text.SiagaMesh.Body"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:accessibilityLiveRegion="polite"
+            android:drawablePadding="10dp"
+            android:drawableStart="@drawable/ic_warning" />
+
+        <Button
+            android:id="@+id/sos_cancel"
+            style="@style/Widget.SiagaMesh.Button.Secondary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/sos_cancel" />
+    </LinearLayout>
+
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"

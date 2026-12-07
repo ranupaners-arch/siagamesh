@@ -32,16 +32,36 @@ class MeshEngine(
     private val groups: GroupStore,
     private val identity: Identity,
     private val store: MeshStore,
+    private val alerts: Alerts,
 ) : TransportListener {
 
-    /** [packet] sudah terenkripsi, jadi kirim ulang tidak perlu enkripsi lagi. */
-    private class Pending(val groupId: String, val packet: Packet, var attempts: Int = 0)
+    /**
+     * Paket yang menunggu ack dan dikirim ulang. [packet] sudah terenkripsi, jadi kirim ulang
+     * tidak perlu enkripsi lagi.
+     */
+    private class Pending(
+        val groupId: String,
+        val packet: Packet,
+        val onAcked: () -> Unit,
+        val onFailed: () -> Unit,
+        var attempts: Int = 0,
+    )
+
+    /** Paket siaran (SOS atau poll absen) yang diulang berkala; [attempts] menghitung pengiriman. */
+    private class Repeating(val msgId: Long, val packet: Packet, var attempts: Int = 0)
+
+    /** Hasil permintaan kirim SOS. */
+    enum class SosResult { SENT, MESH_OFF, GROUP_MISSING, ALREADY_ACTIVE }
 
     private val thread = HandlerThread("mesh-engine").apply { start() }
     private val handler = Handler(thread.looper)
     private val localId = profile.deviceId
     private val seen = SeenCache()
     private val pending = HashMap<Long, Pending>()
+    private val sosOut = HashMap<String, Repeating>()
+    private val pollOut = HashMap<String, Repeating>()
+    private val replyPending = HashMap<String, Long>()
+    private val sosLimiter = SosLimiter()
     private val linkPeers = HashMap<String, String?>()
     private var transport: BleTransport? = null
     private var receiverRegistered = false
@@ -85,6 +105,9 @@ class MeshEngine(
             transport = null
             handler.removeCallbacksAndMessages(null)
             pending.clear()
+            sosOut.keys.toList().forEach { endSos(it) }
+            pollOut.clear()
+            replyPending.clear()
             linkPeers.clear()
             store.setStatus(MeshStatus.STOPPED)
             thread.quitSafely()
@@ -108,8 +131,103 @@ class MeshEngine(
             store.addMessage(
                 ChatMessage(group.id, plain.msgId, localId, name, clean, now, true, MessageState.SENDING),
             )
-            pending[plain.msgId] = Pending(group.id, sealed)
-            transmit(plain.msgId)
+            val msgId = plain.msgId
+            pending[msgId] = Pending(
+                group.id, sealed,
+                onAcked = { store.setMessageState(group.id, msgId, MessageState.DELIVERED) },
+                onFailed = { store.setMessageState(group.id, msgId, MessageState.FAILED) },
+            )
+            transmit(msgId)
+        }
+    }
+
+    // ---- SOS ----
+
+    /**
+     * Kirim SOS ke [groupId]. Diulang tiap [SOS_RETRY_MS] sampai [SOS_MAX_ATTEMPTS] kali atau dibatalkan,
+     * dan langsung dikirim ke koneksi baru. Pemeriksaan dilakukan di thread pemanggil supaya UI
+     * dapat hasilnya segera.
+     */
+    fun sendSos(groupId: String): SosResult {
+        if (groups.get(groupId) == null) return SosResult.GROUP_MISSING
+        if (store.status != MeshStatus.RUNNING) return SosResult.MESH_OFF
+        if (store.outgoingSos(groupId)?.active == true) return SosResult.ALREADY_ACTIVE
+        handler.post {
+            val group = groups.get(groupId) ?: return@post
+            if (sosOut.containsKey(groupId)) return@post
+            val now = System.currentTimeMillis()
+            val plain = Bodies.sos(localId, group.id, profile.displayName ?: DEFAULT_NAME, now)
+            val sealed = seal(plain, group) ?: return@post
+            sosOut[group.id] = Repeating(plain.msgId, sealed)
+            store.setOutgoingSos(OutgoingSos(group.id, plain.msgId, now, active = true))
+            sosTick(group.id, plain.msgId)
+        }
+        return SosResult.SENT
+    }
+
+    /** Hentikan pengulangan SOS. Penerima yang sudah menerima tetap melihat alarmnya sampai mereka matikan. */
+    fun cancelSos(groupId: String) {
+        handler.post { endSos(groupId) }
+    }
+
+    private fun endSos(groupId: String) {
+        val out = sosOut.remove(groupId) ?: return
+        store.endOutgoingSos(groupId, out.msgId)
+    }
+
+    private fun sosTick(groupId: String, msgId: Long) {
+        val out = sosOut[groupId]?.takeIf { it.msgId == msgId } ?: return
+        if (out.attempts >= SOS_MAX_ATTEMPTS) { endSos(groupId); return }
+        out.attempts++
+        val t = transport
+        t?.linkIds()?.forEach { t.send(it, out.packet) }
+        handler.postDelayed({ sosTick(groupId, msgId) }, SOS_RETRY_MS)
+    }
+
+    // ---- Absen ----
+
+    /** Ketua mengirim poll absen baru. @return false bila bukan ketua grup ini atau mesh mati. */
+    fun startAbsen(groupId: String): Boolean {
+        val group = groups.get(groupId) ?: return false
+        if (!group.isOwner(localId) || store.status != MeshStatus.RUNNING) return false
+        handler.post {
+            val now = System.currentTimeMillis()
+            val name = profile.displayName ?: DEFAULT_NAME
+            val plain = Bodies.absen(localId, group.id, name, now)
+            val sealed = seal(plain, group) ?: return@post
+            pollOut[group.id] = Repeating(plain.msgId, sealed)
+            store.setPoll(Poll(group.id, plain.msgId, localId, name, now))
+            pollTick(group.id, plain.msgId)
+        }
+        return true
+    }
+
+    private fun pollTick(groupId: String, msgId: Long) {
+        val out = pollOut[groupId]?.takeIf { it.msgId == msgId } ?: return
+        if (out.attempts >= POLL_MAX_ATTEMPTS) return // tetap tersimpan untuk koneksi baru
+        out.attempts++
+        val t = transport
+        t?.linkIds()?.forEach { t.send(it, out.packet) }
+        handler.postDelayed({ pollTick(groupId, msgId) }, POLL_RETRY_MS)
+    }
+
+    /** Anggota menjawab poll [pollId]. Jawaban dikirim ulang sampai ketua mengonfirmasi. */
+    fun replyAbsen(groupId: String, pollId: Long, status: AbsenStatus) {
+        handler.post {
+            val group = groups.get(groupId) ?: return@post
+            if (store.poll(groupId)?.pollId != pollId) return@post
+            val plain = Bodies.absenReply(localId, group.id, pollId, status, System.currentTimeMillis())
+            val sealed = seal(plain, group) ?: return@post
+            replyPending.remove(groupId)?.let { pending.remove(it) } // jawaban lama diganti
+            val msgId = plain.msgId
+            replyPending[groupId] = msgId
+            store.setMyReply(group.id, pollId, status, delivered = false)
+            pending[msgId] = Pending(
+                group.id, sealed,
+                onAcked = { store.setMyReply(group.id, pollId, status, delivered = true) },
+                onFailed = { },
+            )
+            transmit(msgId)
         }
     }
 
@@ -177,7 +295,7 @@ class MeshEngine(
         val item = pending[msgId] ?: return // sudah di-ack
         if (item.attempts >= MAX_ATTEMPTS) {
             pending.remove(msgId)
-            store.setMessageState(item.groupId, msgId, MessageState.FAILED)
+            item.onFailed()
         } else {
             transmit(msgId)
         }
@@ -195,6 +313,8 @@ class MeshEngine(
         announce(linkId)
         // Pesan yang belum di-ack langsung dicoba lewat koneksi baru.
         pending.values.forEach { transport?.send(linkId, it.packet) }
+        sosOut.values.forEach { transport?.send(linkId, it.packet) }
+        pollOut.values.forEach { transport?.send(linkId, it.packet) }
     }
 
     override fun onLinkDown(linkId: String) {
@@ -209,14 +329,59 @@ class MeshEngine(
         when (plain.type) {
             PacketType.HELLO -> onHello(linkId, group, plain)
             PacketType.CHAT -> onChat(linkId, group, plain)
-            PacketType.ACK -> Bodies.readAck(plain)?.let { acked ->
-                val item = pending[acked]
-                if (item != null && item.groupId == group.id) {
-                    pending.remove(acked)
-                    store.setMessageState(group.id, acked, MessageState.DELIVERED)
-                }
-            }
+            PacketType.ACK -> onAck(group, plain)
+            PacketType.SOS -> onSos(linkId, group, plain)
+            PacketType.ABSEN -> onAbsen(group, plain)
+            PacketType.ABSEN_REPLY -> onAbsenReply(linkId, group, plain)
         }
+    }
+
+    private fun ack(linkId: String, group: Group, msgId: Long) {
+        seal(Bodies.ack(localId, group.id, msgId, System.currentTimeMillis()), group)
+            ?.let { transport?.send(linkId, it) }
+    }
+
+    private fun onAck(group: Group, packet: Packet) {
+        val acked = Bodies.readAck(packet) ?: return
+        val item = pending[acked]
+        if (item != null && item.groupId == group.id) {
+            pending.remove(acked)
+            item.onAcked()
+            return
+        }
+        // Ack SOS tetap dihitung setelah pengulangan berhenti; store memeriksa msgId-nya.
+        store.addSosAck(group.id, acked, packet.senderId)
+    }
+
+    private fun onSos(linkId: String, group: Group, packet: Packet) {
+        // Selalu ack, termasuk duplikat: pengirim terus mengulang sampai ack sampai.
+        ack(linkId, group, packet.msgId)
+        if (!seen.markNew(packet.msgId)) return
+        // Batasi banjir: satu SOS baru per pengirim per 10 detik.
+        if (!sosLimiter.allow("in:${group.id}:${packet.senderId}", System.currentTimeMillis())) return
+        val name = Bodies.readSos(packet).ifBlank { store.nameOf(packet.senderId) ?: DEFAULT_NAME }
+        store.peerSeen(packet.senderId, connected = true, groupId = group.id)
+        val alert = SosAlert(group.id, packet.msgId, packet.senderId, name, packet.timestamp)
+        store.addIncomingSos(alert)
+        alerts.sosReceived(group, alert)
+    }
+
+    private fun onAbsen(group: Group, packet: Packet) {
+        if (packet.senderId != group.ownerId) return // hanya ketua yang boleh memulai absen
+        if (!seen.markNew(packet.msgId)) return
+        val name = Bodies.readAbsen(packet).ifBlank { store.nameOf(packet.senderId) ?: DEFAULT_NAME }
+        store.peerSeen(packet.senderId, connected = true, groupId = group.id)
+        val isNew = store.setPoll(Poll(group.id, packet.msgId, packet.senderId, name, packet.timestamp))
+        if (isNew) alerts.absenReceived(group, name)
+    }
+
+    private fun onAbsenReply(linkId: String, group: Group, packet: Packet) {
+        if (!group.isOwner(localId)) return // hanya ketua yang mengumpulkan jawaban
+        val reply = Bodies.readAbsenReply(packet) ?: return
+        ack(linkId, group, packet.msgId)
+        if (!seen.markNew(packet.msgId)) return
+        store.peerSeen(packet.senderId, connected = true, groupId = group.id)
+        store.addPollReply(group.id, reply.pollId, packet.senderId, AbsenReply(reply.status, packet.timestamp))
     }
 
     private fun onHello(linkId: String, group: Group, packet: Packet) {
@@ -228,8 +393,7 @@ class MeshEngine(
     private fun onChat(linkId: String, group: Group, packet: Packet) {
         val chat = Bodies.readChat(packet) ?: return
         // Selalu ack, termasuk duplikat: ack sebelumnya mungkin hilang.
-        seal(Bodies.ack(localId, group.id, packet.msgId, System.currentTimeMillis()), group)
-            ?.let { transport?.send(linkId, it) }
+        ack(linkId, group, packet.msgId)
         if (!seen.markNew(packet.msgId)) return
         store.peerSeen(packet.senderId, connected = true, groupId = group.id)
         store.addMessage(
@@ -250,5 +414,10 @@ class MeshEngine(
         const val DEFAULT_NAME = "Tanpa nama"
         const val RETRY_DELAY_MS = 3_000L
         const val MAX_ATTEMPTS = 4
+        const val SOS_RETRY_MS = 4_000L
+        /** 30 × 4 detik = 2 menit pengulangan. */
+        const val SOS_MAX_ATTEMPTS = 30
+        const val POLL_RETRY_MS = 5_000L
+        const val POLL_MAX_ATTEMPTS = 6
     }
 }

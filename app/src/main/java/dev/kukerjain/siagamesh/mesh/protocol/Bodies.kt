@@ -1,6 +1,7 @@
 package dev.kukerjain.siagamesh.mesh.protocol
 
 import dev.kukerjain.siagamesh.crypto.IdentityKeys
+import dev.kukerjain.siagamesh.mesh.AbsenStatus
 import java.nio.ByteBuffer
 import java.security.SecureRandom
 
@@ -55,6 +56,31 @@ object Bodies {
 
     fun readAck(packet: Packet): Long? =
         if (packet.body.size == 8) ByteBuffer.wrap(packet.body).getLong() else null
+
+    fun sos(senderId: String, groupId: String, name: String, now: Long): Packet =
+        Packet(PacketType.SOS, Packet.DEFAULT_TTL, newMsgId(), senderId, groupId, now, name.toByteArray(Charsets.UTF_8))
+
+    fun readSos(packet: Packet): String = String(packet.body, Charsets.UTF_8)
+
+    fun absen(senderId: String, groupId: String, ownerName: String, now: Long): Packet =
+        Packet(PacketType.ABSEN, Packet.DEFAULT_TTL, newMsgId(), senderId, groupId, now, ownerName.toByteArray(Charsets.UTF_8))
+
+    fun readAbsen(packet: Packet): String = String(packet.body, Charsets.UTF_8)
+
+    fun absenReply(senderId: String, groupId: String, pollId: Long, status: AbsenStatus, now: Long): Packet {
+        val body = ByteBuffer.allocate(9).putLong(pollId).put(status.code.toByte()).array()
+        return Packet(PacketType.ABSEN_REPLY, Packet.DEFAULT_TTL, newMsgId(), senderId, groupId, now, body)
+    }
+
+    data class AbsenReplyBody(val pollId: Long, val status: AbsenStatus)
+
+    fun readAbsenReply(packet: Packet): AbsenReplyBody? {
+        if (packet.body.size != 9) return null
+        val buf = ByteBuffer.wrap(packet.body)
+        val pollId = buf.getLong()
+        val status = AbsenStatus.fromCode(buf.get().toInt()) ?: return null
+        return AbsenReplyBody(pollId, status)
+    }
 
     /**
      * Batas karakter teks chat. Terburuk: nama 32 code point × 4 byte + 200 karakter × 4 byte

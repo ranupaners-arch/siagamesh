@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/sos_screen"
+    android:gravity="center_horizontal"
+    android:orientation="vertical"
+    android:padding="24dp">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="32dp"
+        android:accessibilityHeading="true"
+        android:gravity="center"
+        android:text="@string/sos_screen_title"
+        android:textColor="@color/sos_text"
+        android:textSize="48sp"
+        android:textStyle="bold"
+        tools:targetApi="p" />
+
+    <TextView
+        android:id="@+id/sos_sender"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="24dp"
+        android:accessibilityLiveRegion="assertive"
+        android:gravity="center"
+        android:textColor="@color/sos_text"
+        android:textSize="28sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/sos_detail"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center"
+        android:textColor="@color/sos_text"
+        android:textSize="20sp" />
+
+    <TextView
+        android:id="@+id/sos_more"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:gravity="center"
+        android:textColor="@color/sos_text"
+        android:textSize="18sp" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+    <Button
+        android:id="@+id/sos_open_chat"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/bg_button_secondary"
+        android:minHeight="64dp"
+        android:text="@string/sos_open_chat"
+        android:textColor="@color/primary" />
+
+    <Button
+        android:id="@+id/sos_dismiss"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:background="@drawable/bg_button_secondary"
+        android:minHeight="72dp"
+        android:text="@string/sos_dismiss"
+        android:textColor="@color/primary"
+        android:textSize="20sp" />
+</LinearLayout>

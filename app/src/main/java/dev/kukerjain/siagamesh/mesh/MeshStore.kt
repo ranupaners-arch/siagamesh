@@ -42,6 +42,9 @@ class MeshStore(
     private val lock = Any()
     private val peerMap = LinkedHashMap<String, Peer>()
     private val messageList = ArrayList<ChatMessage>()
+    private val incomingSos = ArrayList<SosAlert>()
+    private val outgoingSos = HashMap<String, OutgoingSos>()
+    private val polls = HashMap<String, Poll>()
     private val listeners = java.util.concurrent.CopyOnWriteArrayList<Listener>()
 
     @Volatile
@@ -73,6 +76,9 @@ class MeshStore(
     fun clearGroup(groupId: String) {
         synchronized(lock) {
             messageList.removeAll { it.groupId == groupId }
+            incomingSos.removeAll { it.groupId == groupId }
+            outgoingSos.remove(groupId)
+            polls.remove(groupId)
             peerMap.replaceAll { _, p -> if (groupId in p.groups) p.copy(groups = p.groups - groupId) else p }
         }
         notifyChanged()
@@ -123,6 +129,100 @@ class MeshStore(
             val i = messageList.indexOfFirst { it.groupId == groupId && it.msgId == msgId && it.mine }
             if (i >= 0 && messageList[i].state != state) {
                 messageList[i] = messageList[i].copy(state = state)
+                changed = true
+            }
+        }
+        if (changed) notifyChanged()
+    }
+
+    // ---- SOS ----
+
+    /** SOS masuk yang belum dimatikan, terbaru lebih dulu. */
+    fun incomingSos(): List<SosAlert> =
+        synchronized(lock) { incomingSos.sortedByDescending { it.timestamp } }
+
+    fun addIncomingSos(alert: SosAlert) {
+        synchronized(lock) {
+            if (incomingSos.any { it.groupId == alert.groupId && it.msgId == alert.msgId }) return
+            incomingSos.add(alert)
+        }
+        notifyChanged()
+    }
+
+    fun dismissSos(groupId: String, msgId: Long) {
+        val removed = synchronized(lock) { incomingSos.removeAll { it.groupId == groupId && it.msgId == msgId } }
+        if (removed) notifyChanged()
+    }
+
+    fun outgoingSos(groupId: String): OutgoingSos? = synchronized(lock) { outgoingSos[groupId] }
+
+    fun setOutgoingSos(sos: OutgoingSos) {
+        synchronized(lock) { outgoingSos[sos.groupId] = sos }
+        notifyChanged()
+    }
+
+    fun addSosAck(groupId: String, msgId: Long, peerId: String) {
+        var changed = false
+        synchronized(lock) {
+            val cur = outgoingSos[groupId]
+            if (cur != null && cur.msgId == msgId && peerId !in cur.ackers) {
+                outgoingSos[groupId] = cur.copy(ackers = cur.ackers + peerId)
+                changed = true
+            }
+        }
+        if (changed) notifyChanged()
+    }
+
+    /** Berhenti mengulang SOS [msgId]; riwayat jumlah penerima tetap terlihat. */
+    fun endOutgoingSos(groupId: String, msgId: Long) {
+        var changed = false
+        synchronized(lock) {
+            val cur = outgoingSos[groupId]
+            if (cur != null && cur.msgId == msgId && cur.active) {
+                outgoingSos[groupId] = cur.copy(active = false)
+                changed = true
+            }
+        }
+        if (changed) notifyChanged()
+    }
+
+    // ---- Absen ----
+
+    fun poll(groupId: String): Poll? = synchronized(lock) { polls[groupId] }
+
+    /** @return true bila poll ini baru dan menggantikan poll sebelumnya. */
+    fun setPoll(poll: Poll): Boolean {
+        synchronized(lock) {
+            val cur = polls[poll.groupId]
+            if (cur != null && (cur.pollId == poll.pollId || cur.startedAt >= poll.startedAt)) return false
+            polls[poll.groupId] = poll
+        }
+        notifyChanged()
+        return true
+    }
+
+    /** Catat jawaban peer untuk poll [pollId]; jawaban yang lebih baru menggantikan yang lama. */
+    fun addPollReply(groupId: String, pollId: Long, peerId: String, reply: AbsenReply) {
+        var changed = false
+        synchronized(lock) {
+            val cur = polls[groupId]
+            if (cur != null && cur.pollId == pollId) {
+                val old = cur.replies[peerId]
+                if (old == null || reply.timestamp >= old.timestamp) {
+                    polls[groupId] = cur.copy(replies = cur.replies + (peerId to reply))
+                    changed = true
+                }
+            }
+        }
+        if (changed) notifyChanged()
+    }
+
+    fun setMyReply(groupId: String, pollId: Long, status: AbsenStatus, delivered: Boolean) {
+        var changed = false
+        synchronized(lock) {
+            val cur = polls[groupId]
+            if (cur != null && cur.pollId == pollId) {
+                polls[groupId] = cur.copy(mine = status, mineDelivered = delivered)
                 changed = true
             }
         }

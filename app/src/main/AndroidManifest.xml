@@ -31,6 +31,10 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- SOS: alarm getar dan layar penuh di atas layar kunci -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+
     <!-- Kamera hanya untuk memindai QR undangan grup -->
     <uses-permission android:name="android.permission.CAMERA" />
 
@@ -80,6 +84,15 @@
 
         <activity
             android:name=".ui.GroupInfoActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".ui.SosAlertActivity"
+            android:exported="false"
+            android:launchMode="singleTop" />
+
+        <activity
+            android:name=".ui.AbsenActivity"
             android:exported="false" />
 
         <activity

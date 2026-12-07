@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="20dp">
+
+        <TextView
+            android:id="@+id/absen_title"
+            style="@style/Text.SiagaMesh.Title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:accessibilityHeading="true"
+            tools:targetApi="p" />
+
+        <TextView
+            android:id="@+id/absen_info"
+            style="@style/Text.SiagaMesh.Body"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:accessibilityLiveRegion="polite" />
+
+        <!-- Anggota: jawab -->
+        <LinearLayout
+            android:id="@+id/member_section"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:orientation="vertical">
+
+            <Button
+                android:id="@+id/reply_safe"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="72dp"
+                android:text="@string/absen_safe"
+                android:textSize="20sp" />
+
+            <Button
+                android:id="@+id/reply_help"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/bg_button_sos"
+                android:minHeight="72dp"
+                android:text="@string/absen_need_help"
+                android:textColor="@color/sos_text"
+                android:textSize="20sp" />
+
+            <TextView
+                android:id="@+id/my_reply"
+                style="@style/Text.SiagaMesh.Status"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:accessibilityLiveRegion="polite" />
+        </LinearLayout>
+
+        <!-- Ketua: hitungan -->
+        <LinearLayout
+            android:id="@+id/owner_section"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:orientation="vertical">
+
+            <Button
+                android:id="@+id/start_absen"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/absen_start" />
+
+            <LinearLayout
+                android:id="@+id/summary_box"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:background="@drawable/bg_card"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView
+                    android:id="@+id/summary_help"
+                    style="@style/Text.SiagaMesh.Status"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:drawableStart="@drawable/ic_warning" />
+
+                <TextView
+                    android:id="@+id/summary_help_names"
+                    style="@style/Text.SiagaMesh.Body"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content" />
+
+                <TextView
+                    android:id="@+id/summary_safe"
+                    style="@style/Text.SiagaMesh.Status"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:drawableStart="@drawable/ic_check" />
+
+                <TextView
+                    android:id="@+id/summary_safe_names"
+                    style="@style/Text.SiagaMesh.Body"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content" />
+
+                <TextView
+                    android:id="@+id/summary_pending"
+                    style="@style/Text.SiagaMesh.Status"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:drawableStart="@drawable/ic_off" />
+
+                <TextView
+                    android:id="@+id/summary_pending_names"
+                    style="@style/Text.SiagaMesh.Body"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

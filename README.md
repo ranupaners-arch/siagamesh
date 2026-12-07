@@ -4,7 +4,7 @@ Aplikasi mesh offline Android (BLE + Wi-Fi Direct) untuk situasi bencana, RT, da
 
 Arah produk dekat Covatom, tetapi UI dan kode dibuat sendiri — bukan salinan merek atau asetnya.
 
-**Status:** Fase 2 (grup + QR) — buat grup, undang lewat QR, dan chat grup terenkripsi (AES-GCM) antar HP lewat BLE. SOS dan absen belum ada.
+**Status:** Fase 3 (SOS + absen) — chat grup terenkripsi, tombol SOS dengan alarm di semua HP grup, dan absen sekali tekan oleh ketua. Relay jarak jauh dan Wi-Fi Direct belum ada.
 
 ## Build
 
@@ -33,6 +33,14 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 - Semua anggota berbagi satu key, jadi anggota bisa menyamar sebagai anggota lain. Tanda tangan per pengirim belum ada.
 - Channel key dan private key perangkat disimpan di penyimpanan privat app (backup dimatikan), belum di Android Keystore.
 - Pesan lama yang diputar ulang setelah app restart belum dideteksi.
+
+## SOS dan absen (batas MVP)
+
+- SOS ditekan tahan 1 detik lalu dikonfirmasi, diulang tiap 4 detik selama 2 menit atau sampai dihentikan, dan langsung dikirim ke koneksi baru. Penerima mengonfirmasi otomatis, jadi pengirim melihat berapa HP yang sudah menerima.
+- Penerima mendapat alarm (stream alarm sistem + getar) dan layar penuh, juga di atas layar kunci bila izin layar penuh diberikan. Alarm berhenti saat dimatikan, atau otomatis setelah 3 menit supaya baterai tidak habis.
+- Menghentikan SOS hanya menghentikan pengulangan. Alarm di HP yang sudah menerima tetap bunyi sampai mereka matikan; belum ada pesan pembatalan.
+- Penerima menahan SOS baru dari pengirim yang sama kalau datang kurang dari 10 detik setelah sebelumnya.
+- Absen hanya bisa dimulai ketua grup. Anggota boleh mengubah jawaban; jawaban terakhir yang dihitung. Anggota yang belum pernah terlihat di grup (belum ada hello) tidak muncul di daftar "belum jawab" sampai terlihat.
 
 ## Fitur per fase
 

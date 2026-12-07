@@ -43,6 +43,8 @@ android {
 
 // Sengaja tanpa AndroidX/Material: framework Activity + Theme.Material bawaan
 // cukup untuk HP murah dan menjaga APK di bawah 3 MB.
+// ZXing core (encode + decode QR) satu-satunya library; R8 membuang bagian yang tidak dipakai.
 dependencies {
+    implementation(libs.zxing.core)
     testImplementation(libs.junit)
 }

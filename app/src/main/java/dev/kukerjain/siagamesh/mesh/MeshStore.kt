@@ -12,9 +12,12 @@ data class Peer(
     val name: String?,
     val lastSeen: Long,
     val connected: Boolean,
+    /** Grup yang terbukti diikuti peer ini (hello/chat berhasil didekripsi). */
+    val groups: Set<String> = emptySet(),
 )
 
 data class ChatMessage(
+    val groupId: String,
     val msgId: Long,
     val senderId: String,
     val senderName: String,
@@ -25,7 +28,7 @@ data class ChatMessage(
 )
 
 /**
- * Keadaan mesh yang dilihat UI: status, peer, dan riwayat chat (hanya di memori).
+ * Keadaan mesh yang dilihat UI: status, peer, dan riwayat chat per grup (hanya di memori).
  * Aman dipanggil dari thread mana pun; listener selalu dipanggil lewat [dispatch].
  */
 class MeshStore(
@@ -59,10 +62,27 @@ class MeshStore(
 
     fun connectedCount(): Int = synchronized(lock) { peerMap.values.count { it.connected } }
 
-    fun messages(): List<ChatMessage> = synchronized(lock) { messageList.toList() }
+    fun messages(groupId: String): List<ChatMessage> =
+        synchronized(lock) { messageList.filter { it.groupId == groupId } }
 
-    /** Catat peer terlihat / terhubung. Nama lama dipertahankan bila [name] null. */
-    fun peerSeen(id: String, name: String? = null, connected: Boolean? = null) {
+    /** Peer yang terbukti anggota [groupId]. */
+    fun members(groupId: String): List<Peer> =
+        synchronized(lock) { peerMap.values.filter { groupId in it.groups } }
+
+    /** Hapus riwayat chat dan keanggotaan peer untuk grup yang ditinggalkan. */
+    fun clearGroup(groupId: String) {
+        synchronized(lock) {
+            messageList.removeAll { it.groupId == groupId }
+            peerMap.replaceAll { _, p -> if (groupId in p.groups) p.copy(groups = p.groups - groupId) else p }
+        }
+        notifyChanged()
+    }
+
+    /**
+     * Catat peer terlihat / terhubung. Nama lama dipertahankan bila [name] null.
+     * [groupId] menandai peer sebagai anggota grup itu.
+     */
+    fun peerSeen(id: String, name: String? = null, connected: Boolean? = null, groupId: String? = null) {
         synchronized(lock) {
             val old = peerMap[id]
             peerMap[id] = Peer(
@@ -70,6 +90,7 @@ class MeshStore(
                 name = name ?: old?.name,
                 lastSeen = clock(),
                 connected = connected ?: old?.connected ?: false,
+                groups = if (groupId != null) (old?.groups ?: emptySet()) + groupId else old?.groups ?: emptySet(),
             )
         }
         notifyChanged()
@@ -86,17 +107,20 @@ class MeshStore(
 
     fun addMessage(message: ChatMessage) {
         synchronized(lock) {
-            if (messageList.any { it.msgId == message.msgId && it.senderId == message.senderId }) return
+            if (messageList.any { it.groupId == message.groupId && it.msgId == message.msgId && it.senderId == message.senderId }) return
             messageList.add(message)
-            if (messageList.size > MAX_MESSAGES) messageList.removeAt(0)
+            // Batas per grup, supaya grup ramai tidak menghapus riwayat grup lain.
+            if (messageList.count { it.groupId == message.groupId } > MAX_MESSAGES) {
+                messageList.removeAt(messageList.indexOfFirst { it.groupId == message.groupId })
+            }
         }
         notifyChanged()
     }
 
-    fun setMessageState(msgId: Long, state: MessageState) {
+    fun setMessageState(groupId: String, msgId: Long, state: MessageState) {
         var changed = false
         synchronized(lock) {
-            val i = messageList.indexOfFirst { it.msgId == msgId && it.mine }
+            val i = messageList.indexOfFirst { it.groupId == groupId && it.msgId == msgId && it.mine }
             if (i >= 0 && messageList[i].state != state) {
                 messageList[i] = messageList[i].copy(state = state)
                 changed = true
@@ -117,6 +141,7 @@ class MeshStore(
     }
 
     companion object {
+        /** Per grup. */
         const val MAX_MESSAGES = 200
         private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
     }

@@ -5,11 +5,14 @@ import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewGroup
 import android.widget.Button
 import android.widget.TextView
 import dev.kukerjain.siagamesh.BuildConfig
 import dev.kukerjain.siagamesh.R
+import dev.kukerjain.siagamesh.app
 import dev.kukerjain.siagamesh.mesh.MeshPermissions
 import dev.kukerjain.siagamesh.mesh.MeshService
 import dev.kukerjain.siagamesh.mesh.MeshStatus
@@ -18,8 +21,8 @@ import dev.kukerjain.siagamesh.profile.DeviceId
 import dev.kukerjain.siagamesh.profile.ProfileStore
 
 /**
- * Home: profil, status mesh, jumlah HP tersambung, dan peringatan izin.
- * Grup, SOS, dan absen menyusul di fase 2–3.
+ * Home: profil, status mesh, daftar grup, dan peringatan izin.
+ * SOS dan absen menyusul di fase 3.
  */
 class MainActivity : Activity(), MeshStore.Listener {
 
@@ -54,8 +57,11 @@ class MainActivity : Activity(), MeshStore.Listener {
         findViewById<Button>(R.id.permission_fix).setOnClickListener {
             startActivity(Intent(this, OnboardingActivity::class.java))
         }
-        findViewById<Button>(R.id.open_chat).setOnClickListener {
-            startActivity(Intent(this, ChatActivity::class.java))
+        findViewById<Button>(R.id.create_group).setOnClickListener {
+            startActivity(Intent(this, CreateGroupActivity::class.java))
+        }
+        findViewById<Button>(R.id.join_group).setOnClickListener {
+            startActivity(Intent(this, JoinGroupActivity::class.java))
         }
         meshToggle.setOnClickListener {
             if (MeshService.running) MeshService.stop(this) else MeshService.start(this)
@@ -94,7 +100,24 @@ class MainActivity : Activity(), MeshStore.Listener {
         super.onDestroy()
     }
 
+    private fun renderGroups() {
+        val list = findViewById<ViewGroup>(R.id.groups_list)
+        list.removeAllViews()
+        val groups = app.groups.list()
+        findViewById<View>(R.id.groups_empty).visibility = if (groups.isEmpty()) View.VISIBLE else View.GONE
+        val inflater = LayoutInflater.from(this)
+        for (group in groups) {
+            val owner = group.isOwner(profile.deviceId)
+            val row = inflater.inflate(R.layout.item_group, list, false) as Button
+            row.text = getString(if (owner) R.string.group_row_owner else R.string.group_row, group.name)
+            row.contentDescription = getString(R.string.group_row_description, row.text)
+            row.setOnClickListener { startActivity(ChatActivity.intent(this, group.id)) }
+            list.addView(row)
+        }
+    }
+
     private fun render() {
+        renderGroups()
         val on = MeshService.running
         val status = MeshService.store.status
         meshStatus.setText(

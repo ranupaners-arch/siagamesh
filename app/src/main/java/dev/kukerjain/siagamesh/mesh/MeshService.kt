@@ -12,6 +12,7 @@ import android.os.IBinder
 import android.util.Log
 import dev.kukerjain.siagamesh.R
 import dev.kukerjain.siagamesh.SiagaMeshApp
+import dev.kukerjain.siagamesh.app
 import dev.kukerjain.siagamesh.profile.ProfileStore
 import dev.kukerjain.siagamesh.ui.MainActivity
 
@@ -31,7 +32,7 @@ class MeshService : Service() {
         return try {
             goForeground()
             running = true
-            val current = engine ?: MeshEngine(applicationContext, ProfileStore(this), store)
+            val current = engine ?: MeshEngine(applicationContext, ProfileStore(this), app.groups, app.identity, store)
                 .also { engine = it; it.start() }
             current.refresh()
             START_STICKY
@@ -122,10 +123,15 @@ class MeshService : Service() {
         private var engine: MeshEngine? = null
 
         /** @return false bila mesh sedang tidak aktif sehingga pesan tidak dikirim. */
-        fun sendChat(text: String): Boolean {
+        fun sendChat(groupId: String, text: String): Boolean {
             val e = engine ?: return false
-            e.sendChat(text)
+            e.sendChat(groupId, text)
             return true
+        }
+
+        /** Beri tahu mesh bahwa daftar grup berubah (bila mesh sedang jalan). */
+        fun groupsChanged() {
+            engine?.onGroupsChanged()
         }
 
         fun start(context: Context) {

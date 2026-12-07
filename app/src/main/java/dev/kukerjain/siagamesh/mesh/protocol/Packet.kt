@@ -15,7 +15,8 @@ enum class PacketType(val code: Int) {
 
 /**
  * Paket mesh. Header tetap [HEADER_SIZE] byte lalu body.
- * Body belum dienkripsi di fase 1; AES-GCM channel key masuk di fase grup.
+ * Di kabel, body selalu terenkripsi AES-GCM dengan channel key grup ([PacketSealer]);
+ * di luar [PacketSealer], [body] berisi plaintext.
  */
 data class Packet(
     val type: PacketType,
@@ -23,33 +24,50 @@ data class Packet(
     val msgId: Long,
     /** ID perangkat pengirim asli (hex 16 karakter, lihat DeviceId). */
     val senderId: String,
+    /** Grup tujuan (hex 16 karakter). */
+    val groupId: String,
     val timestamp: Long,
     val body: ByteArray,
 ) {
     override fun equals(other: Any?): Boolean =
         other is Packet && type == other.type && ttl == other.ttl && msgId == other.msgId &&
-            senderId == other.senderId && timestamp == other.timestamp && body.contentEquals(other.body)
+            senderId == other.senderId && groupId == other.groupId && timestamp == other.timestamp && body.contentEquals(other.body)
 
     override fun hashCode(): Int {
         var h = type.hashCode()
         h = 31 * h + ttl
         h = 31 * h + msgId.hashCode()
         h = 31 * h + senderId.hashCode()
+        h = 31 * h + groupId.hashCode()
         h = 31 * h + timestamp.hashCode()
         h = 31 * h + body.contentHashCode()
         return h
     }
 
     companion object {
-        const val VERSION = 1
+        const val VERSION = 2
         const val ID_BYTES = 8
-        const val HEADER_SIZE = 1 + 1 + 1 + 8 + ID_BYTES + 8 + 2
+        const val HEADER_SIZE = 1 + 1 + 1 + 8 + ID_BYTES + ID_BYTES + 8 + 2
         const val MAX_BODY = 1024
         const val DEFAULT_TTL = 1
     }
 }
 
 object PacketCodec {
+
+    /**
+     * Bagian header yang ikut diautentikasi AES-GCM: tipe, msgId, pengirim, grup, timestamp.
+     * ttl sengaja tidak ikut karena relay (fase 4) harus bisa menurunkannya.
+     */
+    fun authenticatedHeader(packet: Packet): ByteArray {
+        val buf = ByteBuffer.allocate(1 + 8 + Packet.ID_BYTES + Packet.ID_BYTES + 8)
+        buf.put(packet.type.code.toByte())
+        buf.putLong(packet.msgId)
+        buf.put(hexToBytes(packet.senderId))
+        buf.put(hexToBytes(packet.groupId))
+        buf.putLong(packet.timestamp)
+        return buf.array()
+    }
 
     fun encode(packet: Packet): ByteArray {
         require(packet.body.size <= Packet.MAX_BODY) { "Body terlalu besar: ${packet.body.size}" }
@@ -60,6 +78,7 @@ object PacketCodec {
         buf.put(packet.ttl.toByte())
         buf.putLong(packet.msgId)
         buf.put(hexToBytes(packet.senderId))
+        buf.put(hexToBytes(packet.groupId))
         buf.putLong(packet.timestamp)
         buf.putShort(packet.body.size.toShort())
         buf.put(packet.body)
@@ -75,11 +94,12 @@ object PacketCodec {
         val ttl = buf.get().toInt() and 0xff
         val msgId = buf.getLong()
         val sender = ByteArray(Packet.ID_BYTES).also(buf::get)
+        val group = ByteArray(Packet.ID_BYTES).also(buf::get)
         val timestamp = buf.getLong()
         val bodyLen = buf.getShort().toInt() and 0xffff
         if (bodyLen > Packet.MAX_BODY || buf.remaining() != bodyLen) return null
         val body = ByteArray(bodyLen).also(buf::get)
-        return Packet(type, ttl, msgId, bytesToHex(sender), timestamp, body)
+        return Packet(type, ttl, msgId, bytesToHex(sender), bytesToHex(group), timestamp, body)
     }
 
     /** Panjang total paket dari header di awal [bytes], atau null bila header belum lengkap / tidak valid. */

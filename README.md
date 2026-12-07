@@ -4,7 +4,7 @@ Aplikasi mesh offline Android (BLE + Wi-Fi Direct) untuk situasi bencana, RT, da
 
 Arah produk dekat Covatom, tetapi UI dan kode dibuat sendiri — bukan salinan merek atau asetnya.
 
-**Status:** Fase 0 (skeleton) — profil lokal, izin radio, dan foreground service mesh. Transport belum ada.
+**Status:** Fase 1 (BLE dekat) — profil lokal, izin radio, foreground service mesh, dan chat antar HP lewat BLE (advertise, scan, GATT, ack + kirim ulang). Grup, QR, SOS, dan absen belum ada.
 
 ## Build
 

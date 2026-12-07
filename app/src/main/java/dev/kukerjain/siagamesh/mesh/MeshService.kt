@@ -12,11 +12,12 @@ import android.os.IBinder
 import android.util.Log
 import dev.kukerjain.siagamesh.R
 import dev.kukerjain.siagamesh.SiagaMeshApp
+import dev.kukerjain.siagamesh.profile.ProfileStore
 import dev.kukerjain.siagamesh.ui.MainActivity
 
 /**
  * Foreground service yang menjaga mesh tetap hidup saat layar mati / app di background.
- * Fase 0: hanya notifikasi persistent. Transport BLE & Wi-Fi Direct masuk di fase 1 dan 4.
+ * Fase 1: menjalankan [MeshEngine] (transport BLE). Wi-Fi Direct masuk di fase 4.
  */
 class MeshService : Service() {
 
@@ -30,6 +31,9 @@ class MeshService : Service() {
         return try {
             goForeground()
             running = true
+            val current = engine ?: MeshEngine(applicationContext, ProfileStore(this), store)
+                .also { engine = it; it.start() }
+            current.refresh()
             START_STICKY
         } catch (e: RuntimeException) {
             // Mis. ForegroundServiceStartNotAllowedException (Android 12+) bila dimulai dari background.
@@ -41,6 +45,7 @@ class MeshService : Service() {
 
     override fun onDestroy() {
         running = false
+        shutdownEngine()
         super.onDestroy()
     }
 
@@ -57,8 +62,14 @@ class MeshService : Service() {
         }
     }
 
+    private fun shutdownEngine() {
+        engine?.shutdown()
+        engine = null
+    }
+
     private fun stopMesh() {
         running = false
+        shutdownEngine()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -99,10 +110,23 @@ class MeshService : Service() {
         private const val NOTIFICATION_ID = 1001
         private const val ACTION_STOP = "dev.kukerjain.siagamesh.action.STOP_MESH"
 
-        /** Status kasar untuk UI. Cukup untuk fase 0; nanti diganti state mesh sungguhan. */
+        /** Service sedang hidup. Status radio/peer ada di [store]. */
         @Volatile
         var running: Boolean = false
             private set
+
+        /** Keadaan mesh untuk UI. Hidup selama proses, jadi riwayat chat bertahan antar-layar. */
+        val store = MeshStore()
+
+        @Volatile
+        private var engine: MeshEngine? = null
+
+        /** @return false bila mesh sedang tidak aktif sehingga pesan tidak dikirim. */
+        fun sendChat(text: String): Boolean {
+            val e = engine ?: return false
+            e.sendChat(text)
+            return true
+        }
 
         fun start(context: Context) {
             val intent = Intent(context, MeshService::class.java)

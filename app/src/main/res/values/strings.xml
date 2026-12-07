@@ -36,6 +36,27 @@
     <string name="mesh_stop">Matikan mesh</string>
     <string name="permission_warning">Akses radio belum lengkap. Mesh tidak bisa menemukan HP lain.</string>
     <string name="permission_fix">Perbaiki izin</string>
-    <string name="coming_soon">Chat grup, SOS, dan absen akan tersedia di versi berikutnya.</string>
+    <string name="coming_soon">Grup, SOS, dan absen akan tersedia di versi berikutnya.</string>
+    <string name="open_chat">Buka chat</string>
+    <string name="peers_summary">%1$d HP tersambung</string>
+
+    <!-- Status mesh -->
+    <string name="status_no_permission">Izin radio belum lengkap</string>
+    <string name="status_bluetooth_off">Bluetooth mati. Nyalakan Bluetooth.</string>
+    <string name="status_unsupported">HP ini tidak mendukung mesh Bluetooth</string>
+
+    <!-- Chat -->
+    <string name="chat_title">Chat sekitar</string>
+    <string name="chat_empty">Belum ada pesan. Tulis pesan di bawah untuk dikirim ke HP di sekitar.</string>
+    <string name="chat_hint">Tulis pesan</string>
+    <string name="chat_send">Kirim</string>
+    <string name="chat_me">Kamu</string>
+    <string name="chat_mesh_off">Mesh mati. Nyalakan mesh dari layar utama.</string>
+    <string name="peers_none">Belum ada HP lain yang tersambung.</string>
+    <string name="peers_connected">Tersambung (%1$d): %2$s</string>
+    <string name="peer_unnamed">tanpa nama</string>
+    <string name="msg_sending">Mengirim…</string>
+    <string name="msg_delivered">Terkirim</string>
+    <string name="msg_failed">Gagal terkirim. Tidak ada HP yang menerima.</string>
     <string name="version_label">Versi %1$s</string>
 </resources>

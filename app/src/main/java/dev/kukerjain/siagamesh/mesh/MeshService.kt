@@ -18,7 +18,8 @@ import dev.kukerjain.siagamesh.ui.MainActivity
 
 /**
  * Foreground service yang menjaga mesh tetap hidup saat layar mati / app di background.
- * Fase 1: menjalankan [MeshEngine] (transport BLE). Wi-Fi Direct masuk di fase 4.
+ * Menjalankan [MeshEngine] (transport BLE). Dimulai dari app, dan otomatis setelah HP restart
+ * ([BootReceiver]) selama pengguna tidak mematikan mesh.
  */
 class MeshService : Service() {
 
@@ -26,14 +27,16 @@ class MeshService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
+            MeshPrefs.setEnabled(this, false)
             stopMesh()
             return START_NOT_STICKY
         }
         return try {
             goForeground()
             running = true
-            val current = engine ?: MeshEngine(applicationContext, ProfileStore(this), app.groups, app.identity, store, app.alerts)
-                .also { engine = it; it.start() }
+            val current = engine
+                ?: MeshEngine(applicationContext, ProfileStore(this), app.groups, app.identity, store, app.alerts, app.sosVault)
+                    .also { engine = it; it.start() }
             current.refresh()
             START_STICKY
         } catch (e: RuntimeException) {
@@ -129,11 +132,39 @@ class MeshService : Service() {
             return true
         }
 
-        fun sendSos(groupId: String): MeshEngine.SosResult =
-            engine?.sendSos(groupId) ?: MeshEngine.SosResult.MESH_OFF
+        /**
+         * Kirim SOS publik. Bila mesh belum jalan (izin belum ada, Bluetooth mati, service belum
+         * hidup), SOS tetap disimpan dan dikirim otomatis begitu mesh hidup.
+         */
+        fun sendSos(context: Context): MeshEngine.SosResult {
+            engine?.let { return it.sendSos() }
+            if (store.outgoingSos() != null) return MeshEngine.SosResult.ALREADY_ACTIVE
+            val app = context.app
+            MeshEngine.createSos(context.applicationContext, app.identity, ProfileStore(context), app.sosVault, store)
+            MeshPrefs.setEnabled(context, true)
+            start(context)
+            return MeshEngine.SosResult.QUEUED
+        }
 
-        fun cancelSos(groupId: String) {
-            engine?.cancelSos(groupId)
+        fun cancelSos(context: Context) {
+            val e = engine
+            if (e != null) {
+                e.cancelSos()
+            } else {
+                val app = context.app
+                MeshEngine.createCancel(app.identity, ProfileStore(context), app.sosVault, store)
+            }
+        }
+
+        fun dismissSos(msgId: Long) {
+            engine?.dismissSos(msgId)
+        }
+
+        /** Undang tetangga ke grup. [onResult] dipanggil di thread utama. */
+        fun invite(groupId: String, peerId: String, onResult: (MeshEngine.InviteResult, String?) -> Unit) {
+            val e = engine ?: return onResult(MeshEngine.InviteResult.MESH_OFF, null)
+            val main = android.os.Handler(android.os.Looper.getMainLooper())
+            e.invite(groupId, peerId) { r, code -> main.post { onResult(r, code) } }
         }
 
         /** @return false bila bukan ketua grup ini atau mesh mati. */
@@ -148,16 +179,29 @@ class MeshService : Service() {
             engine?.onGroupsChanged()
         }
 
-        fun start(context: Context) {
+        /**
+         * @return false bila tidak dimulai. Android 14+ menolak service tipe connectedDevice tanpa
+         * izin Bluetooth, dan app akan crash bila startForeground gagal, jadi jangan dicoba.
+         */
+        fun start(context: Context): Boolean {
+            if (Build.VERSION.SDK_INT >= 34 && !MeshPermissions.radioGranted(context)) return false
             val intent = Intent(context, MeshService::class.java)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.startForegroundService(intent)
-            } else {
-                context.startService(intent)
+            return try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    context.startForegroundService(intent)
+                } else {
+                    context.startService(intent)
+                }
+                true
+            } catch (e: RuntimeException) {
+                // Mis. dimulai dari background tanpa pengecualian (Android 12+).
+                Log.w(TAG, "Mesh tidak bisa dimulai", e)
+                false
             }
         }
 
         fun stop(context: Context) {
+            if (!running) return
             context.startService(Intent(context, MeshService::class.java).setAction(ACTION_STOP))
         }
     }

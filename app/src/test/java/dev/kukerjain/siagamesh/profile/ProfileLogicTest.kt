@@ -45,14 +45,23 @@ class ProfileLogicTest {
     }
 
     @Test
-    fun `izin per versi android`() {
-        assertEquals(listOf("android.permission.ACCESS_FINE_LOCATION"), MeshPermissions.requiredFor(24))
-        val s = MeshPermissions.requiredFor(31)
+    fun `izin radio per versi android`() {
+        assertEquals(listOf("android.permission.ACCESS_FINE_LOCATION"), MeshPermissions.radioFor(24))
+        assertEquals(listOf("android.permission.ACCESS_FINE_LOCATION"), MeshPermissions.radioFor(30))
+        val s = MeshPermissions.radioFor(31)
         assertTrue("android.permission.BLUETOOTH_SCAN" in s)
-        assertTrue("android.permission.ACCESS_FINE_LOCATION" in s)
-        val t = MeshPermissions.requiredFor(33)
-        assertFalse("android.permission.ACCESS_FINE_LOCATION" in t)
-        assertTrue("android.permission.NEARBY_WIFI_DEVICES" in t)
-        assertTrue("android.permission.POST_NOTIFICATIONS" in t)
+        assertTrue("android.permission.BLUETOOTH_ADVERTISE" in s)
+        assertTrue("android.permission.BLUETOOTH_CONNECT" in s)
+        // Android 12+: BLE memakai neverForLocation, jadi lokasi tidak diminta.
+        assertFalse("android.permission.ACCESS_FINE_LOCATION" in s)
+    }
+
+    @Test
+    fun `notifikasi diminta tapi tidak termasuk izin wajib mesh`() {
+        assertTrue(MeshPermissions.POST_NOTIFICATIONS in MeshPermissions.requestedFor(33))
+        assertFalse(MeshPermissions.POST_NOTIFICATIONS in MeshPermissions.radioFor(33))
+        assertFalse(MeshPermissions.POST_NOTIFICATIONS in MeshPermissions.requestedFor(32))
+        // Wi-Fi belum dipakai: izin perangkat Wi-Fi di sekitar tidak diminta.
+        assertFalse("android.permission.NEARBY_WIFI_DEVICES" in MeshPermissions.requestedFor(36))
     }
 }

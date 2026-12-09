@@ -14,17 +14,13 @@
     <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
 
-    <!-- Lokasi: syarat OS untuk scan BLE (≤ Android 11) dan Wi-Fi Direct (≤ Android 12) -->
-    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" android:maxSdkVersion="32" />
-    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="32" />
+    <!-- Lokasi: syarat OS untuk scan BLE di Android 11 ke bawah. Lokasi tidak dipakai app. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30" />
 
-    <!-- Wi-Fi Direct -->
+    <!-- Izin normal (tanpa dialog). Wi-Fi belum dipakai; disiapkan untuk Wi-Fi Direct nanti. -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
-    <uses-permission
-        android:name="android.permission.NEARBY_WIFI_DEVICES"
-        android:usesPermissionFlags="neverForLocation"
-        tools:ignore="UnusedAttribute" />
 
     <!-- Mesh tetap hidup di background -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -34,6 +30,11 @@
     <!-- SOS: alarm getar dan layar penuh di atas layar kunci -->
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+
+    <!-- Mesh hidup lagi setelah HP restart -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Tombol "izinkan jalan di latar" di panduan baterai (APK dari GitHub, bukan Play) -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <!-- Kamera hanya untuk memindai QR undangan grup -->
     <uses-permission android:name="android.permission.CAMERA" />
@@ -99,6 +100,24 @@
             android:name=".ui.ChatActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".ui.InviteActivity"
+            android:exported="false"
+            android:launchMode="singleTop" />
+
+        <activity
+            android:name=".ui.BatteryGuideActivity"
+            android:exported="false" />
+
+        <receiver
+            android:name=".mesh.BootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <service
             android:name=".mesh.MeshService"

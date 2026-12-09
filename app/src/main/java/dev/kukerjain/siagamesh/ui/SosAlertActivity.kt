@@ -24,8 +24,7 @@ class SosAlertActivity : Activity(), MeshStore.Listener {
     private lateinit var sender: TextView
     private lateinit var detail: TextView
     private lateinit var more: TextView
-    private var currentGroupId: String? = null
-    private var currentMsgId = 0L
+    private var currentMsgId: Long? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -36,14 +35,8 @@ class SosAlertActivity : Activity(), MeshStore.Listener {
         detail = findViewById(R.id.sos_detail)
         more = findViewById(R.id.sos_more)
         findViewById<View>(R.id.sos_dismiss).setOnClickListener { dismissCurrent() }
-        findViewById<View>(R.id.sos_open_chat).setOnClickListener {
-            val groupId = currentGroupId
-            if (groupId != null && app.groups.get(groupId) != null) {
-                dismissCurrent()
-                startActivity(ChatActivity.intent(this, groupId))
-                finish()
-            }
-        }
+        // Tutup layar tanpa mematikan alarm: SOS tetap tampil di beranda.
+        findViewById<View>(R.id.sos_open_chat).setOnClickListener { finish() }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -66,21 +59,23 @@ class SosAlertActivity : Activity(), MeshStore.Listener {
     override fun onMeshChanged() = render()
 
     private fun dismissCurrent() {
-        val groupId = currentGroupId ?: return
-        app.alerts.dismissSos(groupId, currentMsgId)
+        val msgId = currentMsgId ?: return
+        app.alerts.dismissSos(msgId)
     }
 
     private fun render() {
         val alerts = MeshService.store.incomingSos()
         val top = alerts.firstOrNull()
         if (top == null) { finish(); return }
-        currentGroupId = top.groupId
         currentMsgId = top.msgId
-        val groupName = app.groups.get(top.groupId)?.name.orEmpty()
         sender.text = getString(R.string.sos_from, top.senderName)
-        detail.text = getString(
-            R.string.sos_detail, groupName, DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(top.timestamp)),
-        )
+        val time = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(top.timestamp))
+        val battery = top.battery
+        detail.text = if (battery != null) {
+            getString(R.string.sos_detail_battery, time, battery, top.fingerprint)
+        } else {
+            getString(R.string.sos_detail, time, top.fingerprint)
+        }
         more.text = getString(R.string.sos_more, alerts.size - 1)
         more.visibility = if (alerts.size > 1) View.VISIBLE else View.GONE
     }

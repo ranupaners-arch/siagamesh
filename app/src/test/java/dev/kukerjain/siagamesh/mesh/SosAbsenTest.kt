@@ -5,9 +5,9 @@ import dev.kukerjain.siagamesh.mesh.protocol.Bodies
 import dev.kukerjain.siagamesh.mesh.protocol.Packet
 import dev.kukerjain.siagamesh.mesh.protocol.PacketCodec
 import dev.kukerjain.siagamesh.mesh.protocol.PacketSealer
-import dev.kukerjain.siagamesh.mesh.protocol.PacketType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -19,15 +19,13 @@ class SosAbsenTest {
     // ---- paket ----
 
     @Test
-    fun `paket SOS dan absen melewati enkripsi dan codec`() {
+    fun `paket absen melewati enkripsi dan codec`() {
         val key = GroupCrypto.newKey()
-        for (plain in listOf(Bodies.sos(sender, group, "Bu Sari 😀", 1L), Bodies.absen(sender, group, "Pak RT", 2L))) {
-            val wire = PacketCodec.decode(PacketCodec.encode(PacketSealer.seal(plain, key)))!!
-            assertEquals(plain, PacketSealer.open(wire, key))
-        }
-        assertEquals("Bu Sari 😀", Bodies.readSos(Bodies.sos(sender, group, "Bu Sari 😀", 1L)))
-        assertEquals("Pak RT", Bodies.readAbsen(Bodies.absen(sender, group, "Pak RT", 1L)))
-        assertEquals(PacketType.SOS, Bodies.sos(sender, group, "A", 1L).type)
+        val plain = Bodies.absen(sender, group, "Pak RT", 2L)
+        val wire = PacketCodec.decode(PacketCodec.encode(PacketSealer.seal(plain, key)))!!
+        assertEquals(plain, PacketSealer.open(wire, key))
+        assertEquals("Pak RT", Bodies.readAbsen(plain))
+        assertEquals(Packet.DEFAULT_TTL, plain.ttl)
     }
 
     @Test
@@ -36,13 +34,6 @@ class SosAbsenTest {
         assertEquals(Bodies.AbsenReplyBody(1234L, AbsenStatus.NEED_HELP), Bodies.readAbsenReply(p))
         assertNull(Bodies.readAbsenReply(p.copy(body = ByteArray(8))))
         assertNull(Bodies.readAbsenReply(p.copy(body = p.body.copyOf().also { it[8] = 9 })))
-    }
-
-    @Test
-    fun `nama SOS terpanjang tetap muat dalam satu paket`() {
-        val key = GroupCrypto.newKey()
-        val sealed = PacketSealer.seal(Bodies.sos(sender, group, "😀".repeat(32), 1L), key)
-        assertTrue(PacketCodec.encode(sealed).size <= Packet.HEADER_SIZE + Packet.MAX_BODY)
     }
 
     // ---- limiter ----
@@ -104,36 +95,39 @@ class SosAbsenTest {
     private val store = MeshStore(clock = { 1L }, dispatch = { it.run() })
 
     @Test
-    fun `SOS masuk disimpan sekali dan bisa dimatikan`() {
-        val a = SosAlert("g1", 1L, "p1", "Sari", 100L)
-        val b = SosAlert("g1", 2L, "p2", "Budi", 200L)
-        store.addIncomingSos(a)
-        store.addIncomingSos(a)
+    fun `SOS masuk disimpan sekali dan bisa dihapus`() {
+        val a = SosAlert(1L, "p1", "AAAA BBBB", "Sari", 100L, 50)
+        val b = SosAlert(2L, "p2", "CCCC DDDD", "Budi", 200L, null)
+        assertTrue(store.addIncomingSos(a))
+        assertFalse(store.addIncomingSos(a))
         store.addIncomingSos(b)
         assertEquals(listOf(b, a), store.incomingSos()) // terbaru dulu
-        store.dismissSos("g1", 2L)
+        assertTrue(store.removeIncomingSos(2L))
+        assertFalse(store.removeIncomingSos(2L))
         assertEquals(listOf(a), store.incomingSos())
     }
 
     @Test
-    fun `ack SOS dihitung per peer dan hanya untuk SOS yang sama`() {
-        store.setOutgoingSos(OutgoingSos("g1", 7L, 1L, active = true))
-        store.addSosAck("g1", 7L, "p1")
-        store.addSosAck("g1", 7L, "p1")
-        store.addSosAck("g1", 7L, "p2")
-        store.addSosAck("g1", 8L, "p3") // SOS lain
-        assertEquals(setOf("p1", "p2"), store.outgoingSos("g1")!!.ackers)
+    fun `ack SOS dihitung per key dan hanya untuk SOS kita yang aktif`() {
+        store.setOutgoingSos(OutgoingSos(7L, 1L))
+        store.addSosAck(7L, "k1")
+        store.addSosAck(7L, "k1")
+        store.addSosAck(7L, "k2")
+        store.addSosAck(8L, "k3") // SOS lain
+        assertEquals(setOf("k1", "k2"), store.outgoingSos()!!.ackers)
+        store.setOutgoingSos(null)
+        store.addSosAck(7L, "k4") // setelah dibatalkan
+        assertNull(store.outgoingSos())
     }
 
     @Test
-    fun `SOS yang berhenti tetap menyimpan jumlah penerima dan masih menerima ack susulan`() {
-        store.setOutgoingSos(OutgoingSos("g1", 7L, 1L, active = true))
-        store.addSosAck("g1", 7L, "p1")
-        store.endOutgoingSos("g1", 7L)
-        store.addSosAck("g1", 7L, "p2")
-        val s = store.outgoingSos("g1")!!
-        assertFalse(s.active)
-        assertEquals(2, s.ackers.size)
+    fun `aturan waktu SOS menolak paket terlalu tua atau dari masa depan`() {
+        val now = 100L * 60 * 60_000L
+        assertTrue(SosRules.isFresh(now, now))
+        assertTrue(SosRules.isFresh(now - SosRules.KEEP_MS, now))
+        assertTrue(SosRules.isFresh(now + SosRules.CLOCK_SKEW_MS, now))
+        assertFalse(SosRules.isFresh(now + SosRules.CLOCK_SKEW_MS + 1, now))
+        assertFalse(SosRules.isFresh(now - SosRules.KEEP_MS - SosRules.CLOCK_SKEW_MS - 1, now))
     }
 
     @Test
@@ -170,14 +164,13 @@ class SosAbsenTest {
     }
 
     @Test
-    fun `keluar dari grup menghapus SOS dan poll grup itu`() {
-        store.addIncomingSos(SosAlert("g1", 1L, "p", "A", 1L))
-        store.addIncomingSos(SosAlert("g2", 2L, "p", "B", 1L))
-        store.setOutgoingSos(OutgoingSos("g1", 3L, 1L, true))
+    fun `keluar dari grup menghapus poll grup itu tapi SOS publik tetap`() {
+        store.addIncomingSos(SosAlert(1L, "p", "AAAA BBBB", "A", 1L, null))
+        store.setOutgoingSos(OutgoingSos(3L, 1L))
         store.setPoll(Poll("g1", 4L, "o", "K", 1L))
         store.clearGroup("g1")
-        assertEquals(listOf("g2"), store.incomingSos().map { it.groupId })
-        assertNull(store.outgoingSos("g1"))
+        assertEquals(1, store.incomingSos().size)
+        assertNotNull(store.outgoingSos())
         assertNull(store.poll("g1"))
     }
 }

@@ -13,8 +13,10 @@ import android.widget.TextView
 import android.widget.Toast
 import dev.kukerjain.siagamesh.R
 import dev.kukerjain.siagamesh.app
+import dev.kukerjain.siagamesh.crypto.IdentityKeys
 import dev.kukerjain.siagamesh.group.Group
 import dev.kukerjain.siagamesh.group.GroupInvite
+import dev.kukerjain.siagamesh.mesh.MeshEngine
 import dev.kukerjain.siagamesh.mesh.MeshService
 import dev.kukerjain.siagamesh.mesh.MeshStore
 import dev.kukerjain.siagamesh.profile.DeviceId
@@ -60,6 +62,7 @@ class GroupInfoActivity : Activity(), MeshStore.Listener {
             startActivity(ChatActivity.intent(this, group.id))
         }
         findViewById<View>(R.id.leave_group).setOnClickListener { confirmLeave() }
+        findViewById<View>(R.id.invite_nearby).setOnClickListener { pickNearby() }
     }
 
     override fun onStart() {
@@ -86,6 +89,49 @@ class GroupInfoActivity : Activity(), MeshStore.Listener {
                 val name = it.name ?: getString(R.string.peer_unnamed)
                 getString(if (it.connected) R.string.member_connected else R.string.member_offline, name)
             }
+        }
+    }
+
+    /** Pilih HP di sekitar untuk diundang. Hanya tetangga langsung yang sudah mengirim hello publik. */
+    private fun pickNearby() {
+        val members = MeshService.store.members(group.id).map { it.id }.toSet()
+        val candidates = MeshService.store.nearby().filter { it.id !in members }
+        if (candidates.isEmpty()) {
+            AlertDialog.Builder(this)
+                .setTitle(R.string.invite_nearby)
+                .setMessage(R.string.invite_nearby_none)
+                .setPositiveButton(R.string.ok, null)
+                .show()
+            return
+        }
+        val labels = candidates.map {
+            getString(
+                R.string.invite_nearby_row,
+                it.name ?: getString(R.string.peer_unnamed),
+                it.publicKey?.let(IdentityKeys::fingerprint).orEmpty(),
+            )
+        }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle(R.string.invite_nearby_pick)
+            .setItems(labels) { _, i -> sendInvite(candidates[i].id, labels[i]) }
+            .setNegativeButton(R.string.leave_cancel, null)
+            .show()
+    }
+
+    private fun sendInvite(peerId: String, label: String) {
+        MeshService.invite(group.id, peerId) { result, code ->
+            if (isFinishing) return@invite
+            val message = when (result) {
+                MeshEngine.InviteResult.SENT -> getString(R.string.invite_sent, label, code)
+                MeshEngine.InviteResult.MESH_OFF -> getString(R.string.invite_failed_mesh)
+                MeshEngine.InviteResult.NOT_NEARBY -> getString(R.string.invite_failed_gone)
+                MeshEngine.InviteResult.GROUP_MISSING -> getString(R.string.group_missing)
+            }
+            AlertDialog.Builder(this)
+                .setTitle(R.string.invite_nearby)
+                .setMessage(message)
+                .setPositiveButton(R.string.ok, null)
+                .show()
         }
     }
 

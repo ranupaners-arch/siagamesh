@@ -18,6 +18,7 @@ import dev.kukerjain.siagamesh.R
 import dev.kukerjain.siagamesh.SiagaMeshApp
 import dev.kukerjain.siagamesh.group.Group
 import dev.kukerjain.siagamesh.ui.AbsenActivity
+import dev.kukerjain.siagamesh.ui.InviteActivity
 import dev.kukerjain.siagamesh.ui.SosAlertActivity
 
 /**
@@ -34,7 +35,7 @@ class Alerts(private val context: Context, private val store: MeshStore) {
     private var player: MediaPlayer? = null
     private val autoStop = Runnable { stopAlarm() }
 
-    fun sosReceived(group: Group, alert: SosAlert) {
+    fun sosReceived(alert: SosAlert) {
         main.post {
             startAlarm()
             val open = Intent(context, SosAlertActivity::class.java)
@@ -45,7 +46,7 @@ class Alerts(private val context: Context, private val store: MeshStore) {
             val n = builder(SiagaMeshApp.CHANNEL_SOS)
                 .setSmallIcon(R.drawable.ic_stat_mesh)
                 .setContentTitle(context.getString(R.string.notif_sos_title, alert.senderName))
-                .setContentText(context.getString(R.string.notif_sos_text, group.name))
+                .setContentText(context.getString(R.string.notif_sos_text))
                 .setContentIntent(pi)
                 .setFullScreenIntent(pi, true)
                 .setCategory(Notification.CATEGORY_ALARM)
@@ -56,6 +57,40 @@ class Alerts(private val context: Context, private val store: MeshStore) {
                 try { context.startActivity(open) } catch (e: RuntimeException) { Log.w(TAG, "Layar SOS", e) }
             }
         }
+    }
+
+    /** Pengirim membatalkan SOS-nya. */
+    fun sosCancelled(msgId: Long) {
+        main.post {
+            notifications.cancel(notificationId(NOTIF_SOS, msgId))
+            if (store.incomingSos().isEmpty()) stopAlarm()
+        }
+    }
+
+    fun inviteReceived(invite: PendingInvite) {
+        main.post {
+            val open = Intent(context, InviteActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            val pi = PendingIntent.getActivity(
+                context, REQUEST_INVITE, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            val n = builder(SiagaMeshApp.CHANNEL_INVITE)
+                .setSmallIcon(R.drawable.ic_stat_mesh)
+                .setContentTitle(context.getString(R.string.notif_invite_title, invite.group.name))
+                .setContentText(context.getString(R.string.notif_invite_text, invite.fromName))
+                .setContentIntent(pi)
+                .setCategory(Notification.CATEGORY_MESSAGE)
+                .setAutoCancel(true)
+                .build()
+            notify(notificationId(NOTIF_INVITE, invite.msgId), n)
+            if ((context.applicationContext as SiagaMeshApp).isForeground) {
+                try { context.startActivity(open) } catch (e: RuntimeException) { Log.w(TAG, "Layar undangan", e) }
+            }
+        }
+    }
+
+    fun inviteHandled(msgId: Long) {
+        main.post { notifications.cancel(notificationId(NOTIF_INVITE, msgId)) }
     }
 
     fun absenReceived(group: Group, ownerName: String) {
@@ -77,8 +112,9 @@ class Alerts(private val context: Context, private val store: MeshStore) {
     }
 
     /** Matikan satu SOS. Alarm berhenti bila tidak ada SOS lain yang menunggu. */
-    fun dismissSos(groupId: String, msgId: Long) {
-        store.dismissSos(groupId, msgId)
+    fun dismissSos(msgId: Long) {
+        store.removeIncomingSos(msgId)
+        MeshService.dismissSos(msgId)
         main.post {
             notifications.cancel(notificationId(NOTIF_SOS, msgId))
             if (store.incomingSos().isEmpty()) stopAlarm()
@@ -158,5 +194,7 @@ class Alerts(private val context: Context, private val store: MeshStore) {
         const val NOTIF_ABSEN = 0x200000
         const val REQUEST_SOS = 40
         const val REQUEST_ABSEN = 41
+        const val REQUEST_INVITE = 42
+        const val NOTIF_INVITE = 0x300000
     }
 }

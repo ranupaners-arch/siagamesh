@@ -54,6 +54,9 @@ class OnboardingActivity : Activity() {
         }
 
         permissionButton.setOnClickListener { onPermissionButton() }
+        findViewById<Button>(R.id.battery_button).setOnClickListener {
+            startActivity(Intent(this, BatteryGuideActivity::class.java))
+        }
         findViewById<Button>(R.id.save_button).setOnClickListener { save() }
         nameInput.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_DONE) { save(); true } else false
@@ -91,6 +94,7 @@ class OnboardingActivity : Activity() {
 
     private fun renderPermissionState() {
         val missing = MeshPermissions.missing(this)
+        val radioOk = MeshPermissions.radioGranted(this)
         when {
             missing.isEmpty() -> {
                 permissionStatus.setText(R.string.permission_status_ok)
@@ -98,7 +102,8 @@ class OnboardingActivity : Activity() {
                 permissionButton.visibility = View.GONE
             }
             else -> {
-                permissionStatus.setText(R.string.permission_status_missing)
+                // Bluetooth sudah cukup untuk mesh; notifikasi yang ditolak hanya mengurangi tampilan alarm.
+                permissionStatus.setText(if (radioOk) R.string.permission_status_no_notif else R.string.permission_status_missing)
                 permissionStatus.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_warning, 0, 0, 0)
                 permissionButton.visibility = View.VISIBLE
                 val blocked = askedOnce && missing.none { shouldShowRequestPermissionRationale(it) }

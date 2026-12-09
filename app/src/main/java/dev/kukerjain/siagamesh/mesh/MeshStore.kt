@@ -3,7 +3,15 @@ package dev.kukerjain.siagamesh.mesh
 import android.os.Handler
 import android.os.Looper
 
-enum class MeshStatus { STOPPED, NO_PERMISSION, BLUETOOTH_OFF, UNSUPPORTED, RUNNING }
+enum class MeshStatus {
+    STOPPED,
+    NO_PERMISSION,
+    BLUETOOTH_OFF,
+    /** Android 11 ke bawah: sakelar Lokasi mati, sistem tidak memberi hasil scan BLE. */
+    LOCATION_OFF,
+    UNSUPPORTED,
+    RUNNING,
+}
 
 enum class MessageState { SENDING, DELIVERED, FAILED, RECEIVED }
 
@@ -14,6 +22,18 @@ data class Peer(
     val connected: Boolean,
     /** Grup yang terbukti diikuti peer ini (hello/chat berhasil didekripsi). */
     val groups: Set<String> = emptySet(),
+    /** Public key dari hello publik bertanda tangan; dibutuhkan untuk mengundang ke grup. */
+    val publicKey: ByteArray? = null,
+)
+
+/** Undangan grup yang masuk dan menunggu jawaban pengguna. */
+data class PendingInvite(
+    val msgId: Long,
+    val fromId: String,
+    val fromName: String,
+    val fromFingerprint: String,
+    val group: dev.kukerjain.siagamesh.group.Group,
+    val code: String,
 )
 
 data class ChatMessage(
@@ -28,7 +48,8 @@ data class ChatMessage(
 )
 
 /**
- * Keadaan mesh yang dilihat UI: status, peer, dan riwayat chat per grup (hanya di memori).
+ * Keadaan mesh yang dilihat UI: status, peer, SOS, undangan, dan riwayat chat per grup.
+ * Riwayat chat hanya di memori; SOS yang harus bertahan disimpan [SosVault].
  * Aman dipanggil dari thread mana pun; listener selalu dipanggil lewat [dispatch].
  */
 class MeshStore(
@@ -43,7 +64,8 @@ class MeshStore(
     private val peerMap = LinkedHashMap<String, Peer>()
     private val messageList = ArrayList<ChatMessage>()
     private val incomingSos = ArrayList<SosAlert>()
-    private val outgoingSos = HashMap<String, OutgoingSos>()
+    private var outgoingSos: OutgoingSos? = null
+    private val invites = ArrayList<PendingInvite>()
     private val polls = HashMap<String, Poll>()
     private val listeners = java.util.concurrent.CopyOnWriteArrayList<Listener>()
 
@@ -53,6 +75,20 @@ class MeshStore(
 
     fun addListener(l: Listener) { listeners.addIfAbsent(l) }
     fun removeListener(l: Listener) { listeners.remove(l) }
+
+    /**
+     * false bila HP ini tidak bisa memancarkan iklan BLE (sebagian HP murah). HP lain tidak bisa
+     * menemukannya; ia hanya bisa menyambung ke HP lain yang memancar.
+     */
+    @Volatile
+    var canAdvertise: Boolean = true
+        private set
+
+    fun setCanAdvertise(value: Boolean) {
+        if (canAdvertise == value) return
+        canAdvertise = value
+        notifyChanged()
+    }
 
     fun setStatus(value: MeshStatus) {
         if (status == value) return
@@ -76,8 +112,7 @@ class MeshStore(
     fun clearGroup(groupId: String) {
         synchronized(lock) {
             messageList.removeAll { it.groupId == groupId }
-            incomingSos.removeAll { it.groupId == groupId }
-            outgoingSos.remove(groupId)
+            invites.removeAll { it.group.id == groupId }
             polls.remove(groupId)
             peerMap.replaceAll { _, p -> if (groupId in p.groups) p.copy(groups = p.groups - groupId) else p }
         }
@@ -88,7 +123,13 @@ class MeshStore(
      * Catat peer terlihat / terhubung. Nama lama dipertahankan bila [name] null.
      * [groupId] menandai peer sebagai anggota grup itu.
      */
-    fun peerSeen(id: String, name: String? = null, connected: Boolean? = null, groupId: String? = null) {
+    fun peerSeen(
+        id: String,
+        name: String? = null,
+        connected: Boolean? = null,
+        groupId: String? = null,
+        publicKey: ByteArray? = null,
+    ) {
         synchronized(lock) {
             val old = peerMap[id]
             peerMap[id] = Peer(
@@ -97,10 +138,17 @@ class MeshStore(
                 lastSeen = clock(),
                 connected = connected ?: old?.connected ?: false,
                 groups = if (groupId != null) (old?.groups ?: emptySet()) + groupId else old?.groups ?: emptySet(),
+                publicKey = publicKey ?: old?.publicKey,
             )
         }
         notifyChanged()
     }
+
+    /** Tetangga langsung yang sudah mengirim hello publik: bisa diundang ke grup. */
+    fun nearby(): List<Peer> =
+        synchronized(lock) { peerMap.values.filter { it.connected && it.publicKey != null } }
+
+    fun peer(id: String): Peer? = synchronized(lock) { peerMap[id] }
 
     fun peerDisconnected(id: String) {
         synchronized(lock) {
@@ -137,53 +185,63 @@ class MeshStore(
 
     // ---- SOS ----
 
-    /** SOS masuk yang belum dimatikan, terbaru lebih dulu. */
+    /** SOS masuk yang belum dimatikan dan belum dibatalkan, terbaru lebih dulu. */
     fun incomingSos(): List<SosAlert> =
         synchronized(lock) { incomingSos.sortedByDescending { it.timestamp } }
 
-    fun addIncomingSos(alert: SosAlert) {
+    /** @return true bila SOS ini baru. */
+    fun addIncomingSos(alert: SosAlert): Boolean {
         synchronized(lock) {
-            if (incomingSos.any { it.groupId == alert.groupId && it.msgId == alert.msgId }) return
+            if (incomingSos.any { it.msgId == alert.msgId }) return false
             incomingSos.add(alert)
         }
         notifyChanged()
+        return true
     }
 
-    fun dismissSos(groupId: String, msgId: Long) {
-        val removed = synchronized(lock) { incomingSos.removeAll { it.groupId == groupId && it.msgId == msgId } }
+    /** Hapus SOS dari daftar aktif (dimatikan penerima, dibatalkan pengirim, atau kedaluwarsa). */
+    fun removeIncomingSos(msgId: Long): Boolean {
+        val removed = synchronized(lock) { incomingSos.removeAll { it.msgId == msgId } }
         if (removed) notifyChanged()
+        return removed
     }
 
-    fun outgoingSos(groupId: String): OutgoingSos? = synchronized(lock) { outgoingSos[groupId] }
+    fun outgoingSos(): OutgoingSos? = synchronized(lock) { outgoingSos }
 
-    fun setOutgoingSos(sos: OutgoingSos) {
-        synchronized(lock) { outgoingSos[sos.groupId] = sos }
+    fun setOutgoingSos(sos: OutgoingSos?) {
+        synchronized(lock) { outgoingSos = sos }
         notifyChanged()
     }
 
-    fun addSosAck(groupId: String, msgId: Long, peerId: String) {
+    /** Catat penerima SOS kita; [ackerKey] adalah sidik public key penerima. */
+    fun addSosAck(msgId: Long, ackerKey: String) {
         var changed = false
         synchronized(lock) {
-            val cur = outgoingSos[groupId]
-            if (cur != null && cur.msgId == msgId && peerId !in cur.ackers) {
-                outgoingSos[groupId] = cur.copy(ackers = cur.ackers + peerId)
+            val cur = outgoingSos
+            if (cur != null && cur.msgId == msgId && ackerKey !in cur.ackers) {
+                outgoingSos = cur.copy(ackers = cur.ackers + ackerKey)
                 changed = true
             }
         }
         if (changed) notifyChanged()
     }
 
-    /** Berhenti mengulang SOS [msgId]; riwayat jumlah penerima tetap terlihat. */
-    fun endOutgoingSos(groupId: String, msgId: Long) {
-        var changed = false
+    // ---- Undangan ----
+
+    fun invites(): List<PendingInvite> = synchronized(lock) { invites.toList() }
+
+    fun addInvite(invite: PendingInvite): Boolean {
         synchronized(lock) {
-            val cur = outgoingSos[groupId]
-            if (cur != null && cur.msgId == msgId && cur.active) {
-                outgoingSos[groupId] = cur.copy(active = false)
-                changed = true
-            }
+            if (invites.any { it.msgId == invite.msgId || it.group.id == invite.group.id }) return false
+            invites.add(invite)
         }
-        if (changed) notifyChanged()
+        notifyChanged()
+        return true
+    }
+
+    fun removeInvite(msgId: Long) {
+        val removed = synchronized(lock) { invites.removeAll { it.msgId == msgId } }
+        if (removed) notifyChanged()
     }
 
     // ---- Absen ----

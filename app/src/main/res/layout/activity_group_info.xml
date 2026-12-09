@@ -46,6 +46,20 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
+            android:text="@string/invite_nearby_body" />
+
+        <Button
+            android:id="@+id/invite_nearby"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="@string/invite_nearby" />
+
+        <TextView
+            style="@style/Text.SiagaMesh.Body"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
             android:text="@string/invite_body" />
 
         <!-- QR selalu hitam di atas putih, apa pun tema, supaya terbaca kamera -->

@@ -2,17 +2,31 @@ package dev.kukerjain.siagamesh.mesh.protocol
 
 import java.nio.ByteBuffer
 
-/** Jenis paket. Nilai [code] dikirim di kabel, jangan diubah urutannya. */
-enum class PacketType(val code: Int) {
-    HELLO(1),
-    CHAT(2),
-    ACK(3),
-    /** Siaran darurat dari anggota. Body: nama pengirim. */
-    SOS(4),
+/**
+ * Jenis paket. Nilai [code] dikirim di kabel, jangan diubah atau dipakai ulang.
+ * Kode 4 dulu SOS grup (terenkripsi); diganti [SOS_PUBLIC] dan sengaja tidak dipakai lagi.
+ */
+enum class PacketType(val code: Int, val isPublic: Boolean) {
+    // ---- grup: body terenkripsi channel key ([PacketSealer]) ----
+    HELLO(1, false),
+    CHAT(2, false),
+    ACK(3, false),
     /** Poll absen dari ketua. Body: nama ketua. msgId poll dipakai sebagai pollId. */
-    ABSEN(5),
+    ABSEN(5, false),
     /** Jawaban anggota untuk poll absen. Body: pollId (8 byte) + status (1 byte). */
-    ABSEN_REPLY(6);
+    ABSEN_REPLY(6, false),
+
+    // ---- publik: tidak terenkripsi, ditandatangani ECDSA pengirim ([SignedBody]) ----
+    /** Nama + public key ke tetangga langsung (ttl 0), untuk daftar HP di sekitar dan undangan. */
+    PUBLIC_HELLO(7, true),
+    /** SOS ke semua HP SiagaMesh di sekitar, tanpa perlu grup. Disimpan dan diteruskan. */
+    SOS_PUBLIC(8, true),
+    /** Tanda terima SOS publik. */
+    SOS_ACK(9, true),
+    /** Pembatalan SOS oleh pengirimnya sendiri (key yang sama). Disimpan dan diteruskan. */
+    SOS_CANCEL(10, true),
+    /** Undangan grup terenkripsi ECDH ke satu penerima. */
+    GROUP_INVITE(11, true);
 
     companion object {
         fun fromCode(code: Int): PacketType? = entries.firstOrNull { it.code == code }
@@ -55,7 +69,10 @@ data class Packet(
         const val ID_BYTES = 8
         const val HEADER_SIZE = 1 + 1 + 1 + 8 + ID_BYTES + ID_BYTES + 8 + 2
         const val MAX_BODY = 1024
-        const val DEFAULT_TTL = 1
+        /** Jumlah hop maksimal (sama dengan bitchat dan Covatom). */
+        const val DEFAULT_TTL = 7
+        /** groupId untuk paket publik yang bukan milik grup mana pun. */
+        const val PUBLIC_GROUP = "0000000000000000"
     }
 }
 
@@ -63,7 +80,7 @@ object PacketCodec {
 
     /**
      * Bagian header yang ikut diautentikasi AES-GCM: tipe, msgId, pengirim, grup, timestamp.
-     * ttl sengaja tidak ikut karena relay (fase 4) harus bisa menurunkannya.
+     * ttl sengaja tidak ikut karena relay harus bisa menurunkannya.
      */
     fun authenticatedHeader(packet: Packet): ByteArray {
         val buf = ByteBuffer.allocate(1 + 8 + Packet.ID_BYTES + Packet.ID_BYTES + 8)
@@ -178,7 +195,7 @@ fun fragment(data: ByteArray, maxChunk: Int): List<ByteArray> {
 }
 
 /** Cache msgId terbatas (LRU) untuk dedupe paket. */
-class SeenCache(private val capacity: Int = 512) {
+class SeenCache(private val capacity: Int = 4096) {
     private val map = object : LinkedHashMap<Long, Boolean>(capacity, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, Boolean>?) = size > capacity
     }

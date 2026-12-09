@@ -11,6 +11,7 @@ import dev.kukerjain.siagamesh.crypto.Identity
 import dev.kukerjain.siagamesh.group.GroupStore
 import dev.kukerjain.siagamesh.mesh.Alerts
 import dev.kukerjain.siagamesh.mesh.MeshService
+import dev.kukerjain.siagamesh.mesh.SosVault
 import dev.kukerjain.siagamesh.storage.PrefsStorage
 
 class SiagaMeshApp : Application() {
@@ -20,6 +21,9 @@ class SiagaMeshApp : Application() {
 
     /** Key pair ECDH perangkat. */
     val identity: Identity by lazy { Identity(PrefsStorage(this, "identity")) }
+
+    /** SOS yang disimpan dan diteruskan; bertahan walau app dimatikan. */
+    val sosVault: SosVault by lazy { SosVault(PrefsStorage(this, "sos")) }
 
     /** Alarm SOS dan notifikasi absen. */
     val alerts: Alerts by lazy { Alerts(this, MeshService.store) }
@@ -76,12 +80,20 @@ class SiagaMeshApp : Application() {
             NotificationManager.IMPORTANCE_HIGH,
         ).apply { description = getString(R.string.channel_absen_desc) }
         manager.createNotificationChannel(absen)
+
+        val invite = NotificationChannel(
+            CHANNEL_INVITE,
+            getString(R.string.channel_invite),
+            NotificationManager.IMPORTANCE_HIGH,
+        ).apply { description = getString(R.string.channel_invite_desc) }
+        manager.createNotificationChannel(invite)
     }
 
     companion object {
         const val CHANNEL_MESH_STATUS = "mesh_status"
         const val CHANNEL_SOS = "sos"
         const val CHANNEL_ABSEN = "absen"
+        const val CHANNEL_INVITE = "undangan"
     }
 }
 

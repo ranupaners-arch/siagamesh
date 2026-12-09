@@ -65,6 +65,21 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:text="@string/permission_grant" />
+
+            <TextView
+                style="@style/Text.SiagaMesh.Body"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="@string/onboarding_battery_body" />
+
+            <Button
+                android:id="@+id/battery_button"
+                style="@style/Widget.SiagaMesh.Button.Secondary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/battery_guide_open" />
         </LinearLayout>
 
         <TextView

@@ -20,80 +20,88 @@
             tools:targetApi="p"
             android:text="@string/app_name" />
 
-        <!-- Peringatan izin: ikon + teks + warna, tidak hanya warna -->
-        <LinearLayout
-            android:id="@+id/permission_warning"
+        <!-- SOS masuk: paling atas, paling mencolok -->
+        <Button
+            android:id="@+id/incoming_sos"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="12dp"
+            android:accessibilityLiveRegion="assertive"
+            android:background="@drawable/bg_button_sos"
+            android:minHeight="64dp"
+            android:textColor="@color/sos_text"
+            android:visibility="gone" />
+
+        <!-- Undangan grup masuk -->
+        <Button
+            android:id="@+id/incoming_invite"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:accessibilityLiveRegion="polite"
+            android:visibility="gone" />
+
+        <!-- SOS: selalu ada, tidak butuh grup -->
+        <Button
+            android:id="@+id/sos_button"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/bg_button_sos"
+            android:minHeight="80dp"
+            android:text="@string/sos_button"
+            android:textColor="@color/sos_text"
+            android:textSize="22sp" />
+
+        <TextView
+            style="@style/Text.SiagaMesh.Muted"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="@string/sos_reach" />
+
+        <LinearLayout
+            android:id="@+id/sos_status_box"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
             android:background="@drawable/bg_warning"
             android:orientation="vertical"
-            android:padding="16dp"
+            android:padding="12dp"
             android:visibility="gone">
 
             <TextView
+                android:id="@+id/sos_status"
                 style="@style/Text.SiagaMesh.Body"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:accessibilityLiveRegion="polite"
                 android:drawablePadding="10dp"
-                android:drawableStart="@drawable/ic_warning"
-                android:text="@string/permission_warning" />
-
-            <Button
-                android:id="@+id/permission_fix"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:text="@string/permission_fix" />
-        </LinearLayout>
-
-        <!-- Profil -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:background="@drawable/bg_card"
-            android:orientation="vertical"
-            android:padding="16dp">
+                android:drawableStart="@drawable/ic_warning" />
 
             <TextView
-                style="@style/Text.SiagaMesh.Heading"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/profile_heading" />
-
-            <TextView
-                android:id="@+id/display_name"
-                style="@style/Text.SiagaMesh.Title"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:textSize="22sp" />
-
-            <TextView
-                style="@style/Text.SiagaMesh.Muted"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="@string/device_id_label" />
-
-            <TextView
-                android:id="@+id/device_id"
                 style="@style/Text.SiagaMesh.Body"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:fontFamily="monospace"
-                android:textIsSelectable="true"
-                android:textSize="18sp" />
+                android:layout_marginTop="8dp"
+                android:text="@string/sos_tip_open_space"
+                android:textStyle="bold" />
 
             <Button
-                android:id="@+id/edit_name"
+                android:id="@+id/sos_cancel"
                 style="@style/Widget.SiagaMesh.Button.Secondary"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:text="@string/edit_name" />
+                android:layout_marginTop="8dp"
+                android:text="@string/sos_cancel" />
         </LinearLayout>
+
+        <!-- Peringatan yang membuat SOS bisa gagal; tiap kotak hanya tampil bila bermasalah -->
+        <LinearLayout
+            android:id="@+id/warnings"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
 
         <!-- Mesh -->
         <LinearLayout
@@ -128,11 +136,11 @@
 
             <Button
                 android:id="@+id/mesh_toggle"
+                style="@style/Widget.SiagaMesh.Button.Secondary"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:text="@string/mesh_start" />
-
         </LinearLayout>
 
         <!-- Grup -->
@@ -180,19 +188,68 @@
                 android:text="@string/groups_join" />
         </LinearLayout>
 
-        <TextView
-            style="@style/Text.SiagaMesh.Muted"
+        <!-- Profil -->
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:text="@string/coming_soon" />
+            android:layout_marginTop="16dp"
+            android:background="@drawable/bg_card"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                style="@style/Text.SiagaMesh.Heading"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/profile_heading" />
+
+            <TextView
+                android:id="@+id/display_name"
+                style="@style/Text.SiagaMesh.Title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:textSize="22sp" />
+
+            <TextView
+                style="@style/Text.SiagaMesh.Muted"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/fingerprint_label" />
+
+            <TextView
+                android:id="@+id/fingerprint"
+                style="@style/Text.SiagaMesh.Body"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:fontFamily="monospace"
+                android:textIsSelectable="true"
+                android:textSize="18sp" />
+
+            <Button
+                android:id="@+id/edit_name"
+                style="@style/Widget.SiagaMesh.Button.Secondary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="@string/edit_name" />
+
+            <Button
+                android:id="@+id/battery_guide"
+                style="@style/Widget.SiagaMesh.Button.Secondary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/battery_guide_open" />
+        </LinearLayout>
 
         <TextView
             android:id="@+id/version"
             style="@style/Text.SiagaMesh.Muted"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="16dp"
             android:textSize="14sp" />
     </LinearLayout>
 </ScrollView>

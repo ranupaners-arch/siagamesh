@@ -6,7 +6,7 @@
     <string name="channel_mesh_status">Status mesh</string>
     <string name="channel_mesh_status_desc">Notifikasi tetap selama mesh aktif agar HP tetap tersambung.</string>
     <string name="notif_mesh_title">SiagaMesh aktif</string>
-    <string name="notif_mesh_text">Mesh siap menyambung ke HP di sekitar.</string>
+    <string name="notif_mesh_text">Siap menerima dan meneruskan SOS dari HP di sekitar.</string>
     <string name="notif_mesh_stop">Matikan</string>
 
     <!-- Onboarding -->
@@ -14,9 +14,9 @@
     <string name="onboarding_title_edit">Ubah nama</string>
     <string name="onboarding_intro">SiagaMesh menyambungkan HP ke HP di sekitar tanpa internet, pulsa, atau BTS.</string>
     <string name="permission_heading">1. Izinkan akses radio</string>
-    <string name="permission_body">Bluetooth dan Wi-Fi dipakai untuk menemukan HP lain di sekitar. Di Android lama, izin lokasi juga diminta karena syarat sistem untuk memindai — lokasimu tidak dilacak atau dikirim ke internet.</string>
+    <string name="permission_body">Bluetooth dipakai untuk menemukan HP lain di sekitar, tanpa internet atau pulsa. Di Android 11 ke bawah, sistem juga meminta izin lokasi untuk memindai Bluetooth. Lokasimu tidak dilacak dan tidak dikirim ke mana pun.</string>
     <string name="permission_status_ok">Akses radio sudah diizinkan</string>
-    <string name="permission_status_missing">Akses radio belum diizinkan</string>
+    <string name="permission_status_missing">Bluetooth belum diizinkan. SOS tidak bisa dikirim atau diterima.</string>
     <string name="permission_grant">Izinkan akses</string>
     <string name="permission_open_settings">Buka pengaturan izin</string>
     <string name="name_heading">2. Nama tampilan</string>
@@ -27,17 +27,13 @@
 
     <!-- Home -->
     <string name="profile_heading">Profil</string>
-    <string name="device_id_label">ID perangkat</string>
     <string name="edit_name">Ubah nama</string>
     <string name="mesh_heading">Mesh</string>
     <string name="mesh_on">Mesh aktif</string>
     <string name="mesh_off">Mesh mati</string>
     <string name="mesh_start">Nyalakan mesh</string>
     <string name="mesh_stop">Matikan mesh</string>
-    <string name="permission_warning">Akses radio belum lengkap. Mesh tidak bisa menemukan HP lain.</string>
     <string name="permission_fix">Perbaiki izin</string>
-    <string name="coming_soon">SOS dan absen akan tersedia di versi berikutnya.</string>
-    <string name="peers_summary">%1$d HP tersambung</string>
 
     <!-- Status mesh -->
     <string name="status_no_permission">Izin radio belum lengkap</string>
@@ -121,27 +117,22 @@
     <string name="sos_button">SOS (tahan 1 detik)</string>
     <string name="sos_holding">Tahan terus…</string>
     <string name="sos_hint">Tekan dan tahan tombol SOS selama 1 detik.</string>
-    <string name="sos_confirm_title">Kirim SOS ke %1$s?</string>
-    <string name="sos_confirm_message">Semua anggota grup yang terjangkau akan mendapat alarm keras di HP mereka. Kirim hanya bila kamu butuh bantuan darurat.</string>
+    <string name="sos_confirm_title">Kirim SOS?</string>
+    <string name="sos_confirm_message">Semua HP SiagaMesh di sekitar akan berbunyi alarm keras, termasuk yang bukan anggota grupmu. SOS juga dibawa orang yang lewat ke HP lain selama 6 jam. Kirim hanya bila kamu butuh bantuan darurat.</string>
     <string name="sos_confirm_send">Kirim SOS</string>
     <string name="sos_confirm_cancel">Batal</string>
-    <string name="sos_sent_none">SOS dikirim. Belum ada HP yang menerima. SOS terus diulang.</string>
-    <string name="sos_sent_count">SOS dikirim. %1$d HP sudah menerima.</string>
-    <string name="sos_ended_none">SOS berhenti diulang. Tidak ada HP yang menerima.</string>
-    <string name="sos_ended_count">SOS berhenti diulang. %1$d HP sudah menerima.</string>
-    <string name="sos_cancel">Hentikan SOS</string>
-    <string name="sos_mesh_off">Mesh mati, SOS tidak bisa dikirim. Nyalakan mesh dan Bluetooth.</string>
+    <string name="sos_cancel">Batalkan SOS</string>
     <string name="sos_already">SOS sebelumnya masih berjalan.</string>
     <string name="sos_screen_title">SOS</string>
     <string name="sos_from">%1$s butuh bantuan!</string>
-    <string name="sos_detail">Grup %1$s, pukul %2$s</string>
+    <string name="sos_detail">Pukul %1$s · Kode HP %2$s</string>
     <string name="sos_more">Ada %1$d SOS lain yang belum dimatikan</string>
-    <string name="sos_open_chat">Buka chat grup</string>
+    <string name="sos_open_chat">Tutup layar (alarm tetap aktif)</string>
     <string name="sos_dismiss">Matikan alarm</string>
     <string name="notif_sos_title">SOS dari %1$s</string>
-    <string name="notif_sos_text">Grup %1$s butuh bantuan. Ketuk untuk membuka.</string>
+    <string name="notif_sos_text">Seseorang di sekitarmu butuh bantuan. Ketuk untuk membuka.</string>
     <string name="channel_sos">SOS</string>
-    <string name="channel_sos_desc">Alarm darurat dari anggota grup.</string>
+    <string name="channel_sos_desc">Alarm darurat dari HP SiagaMesh di sekitar.</string>
 
     <!-- Absen -->
     <string name="absen_button">Absen</string>
@@ -168,4 +159,87 @@
     <string name="notif_absen_text">%1$s menanyakan kabarmu. Ketuk untuk menjawab.</string>
     <string name="channel_absen">Absen</string>
     <string name="channel_absen_desc">Pertanyaan absen dari ketua grup.</string>
+
+    <!-- SOS publik -->
+    <string name="sos_reach">SOS sampai ke semua HP SiagaMesh di sekitar, tanpa perlu grup atau sinyal.</string>
+    <string name="sos_queued">SOS disimpan. SOS dikirim otomatis begitu Bluetooth menyala dan HP lain terlihat.</string>
+    <string name="sos_status_waiting">SOS aktif sejak %1$s, tapi mesh belum jalan. Periksa peringatan di bawah.</string>
+    <string name="sos_status_none">SOS aktif sejak %1$s. Belum ada HP yang menerima. SOS terus dikirim dan dibawa ke HP yang lewat.</string>
+    <string name="sos_status_count">SOS aktif sejak %1$s. Diterima %2$d HP. SOS terus dikirim.</string>
+    <string name="sos_tip_open_space">Bila aman, pindah ke tempat terbuka atau dekat jendela. Tembok dan beton menghalangi Bluetooth.</string>
+    <string name="sos_cancel_title">Batalkan SOS?</string>
+    <string name="sos_cancel_message">Alarm di HP yang sudah menerima akan berhenti. Pembatalan juga dibawa ke HP lain.</string>
+    <string name="sos_cancel_confirm">Ya, saya sudah aman</string>
+    <string name="sos_cancel_keep">Jangan batalkan</string>
+    <string name="sos_detail_battery">Pukul %1$s · Baterai %2$d%% · Kode HP %3$s</string>
+    <string name="incoming_sos_one">SOS: %1$s butuh bantuan. Ketuk untuk melihat.</string>
+    <string name="incoming_sos_many">Ada %1$d SOS di sekitar. Ketuk untuk melihat.</string>
+
+    <!-- Status mesh tambahan -->
+    <string name="status_location_off">Lokasi mati. HP ini tidak bisa mencari HP lain.</string>
+    <string name="status_no_advertise">Mesh aktif terbatas: HP ini tidak bisa memancar</string>
+    <string name="nearby_none">Belum ada HP SiagaMesh yang tersambung.</string>
+    <string name="nearby_count">Tersambung langsung (%1$d): %2$s</string>
+    <string name="fingerprint_label">Kode HP (untuk membedakan nama yang sama)</string>
+
+    <!-- Peringatan di beranda -->
+    <string name="warn_radio">Izin Bluetooth belum diberikan. HP ini tidak bisa mengirim atau menerima SOS.</string>
+    <string name="warn_mesh_off">Mesh mati. SOS dari orang lain tidak akan diterima HP ini.</string>
+    <string name="warn_bluetooth">Bluetooth mati. Nyalakan Bluetooth agar SOS bisa dikirim dan diterima.</string>
+    <string name="warn_bluetooth_action">Buka pengaturan Bluetooth</string>
+    <string name="warn_location">Lokasi (GPS) mati. Di HP ini, Android tidak mau mencari HP lain lewat Bluetooth bila Lokasi mati. Lokasimu tidak dilacak.</string>
+    <string name="warn_location_action">Nyalakan Lokasi</string>
+    <string name="warn_no_advertise">HP ini tidak bisa memancarkan sinyal Bluetooth. HP lain tidak bisa menemukan HP ini, tapi HP ini tetap bisa menyambung ke HP lain di sekitar.</string>
+    <string name="warn_notifications">Notifikasi dimatikan. Alarm SOS tetap berbunyi, tapi tanpa pemberitahuan di layar.</string>
+    <string name="warn_full_screen">SOS belum boleh tampil di layar kunci. Izinkan “notifikasi layar penuh” agar SOS langsung terlihat.</string>
+    <string name="warn_open_settings">Buka pengaturan</string>
+    <string name="warn_battery">HP bisa mematikan SiagaMesh saat layar mati, sehingga SOS orang lain tidak diterima.</string>
+    <string name="ok">Oke</string>
+
+    <!-- Panduan baterai -->
+    <string name="battery_guide_open">Agar tetap hidup saat layar mati</string>
+    <string name="onboarding_battery_body">Disarankan: atur agar HP tidak mematikan SiagaMesh di latar. Tanpa ini, SOS bisa tidak diterima saat layar mati.</string>
+    <string name="battery_title">Agar SiagaMesh tetap hidup</string>
+    <string name="battery_intro">Banyak HP mematikan aplikasi yang tidak sedang dibuka untuk menghemat baterai. SiagaMesh hanya berguna bila tetap hidup, karena SOS bisa datang kapan saja.</string>
+    <string name="battery_ok">Optimasi baterai sudah dimatikan untuk SiagaMesh</string>
+    <string name="battery_not_ok">Optimasi baterai masih aktif untuk SiagaMesh</string>
+    <string name="battery_allow">Izinkan jalan di latar</string>
+    <string name="battery_app_info">Buka info aplikasi SiagaMesh</string>
+    <string name="battery_other_heading">Merek lain</string>
+    <string name="brand_xiaomi">Xiaomi, Redmi, POCO</string>
+    <string name="steps_xiaomi">1. Info aplikasi → Mulai otomatis: nyalakan.\n2. Info aplikasi → Penghemat baterai: pilih Tanpa batasan.\n3. Buka daftar aplikasi terbaru, tahan SiagaMesh, lalu ketuk ikon gembok.</string>
+    <string name="brand_oppo">Oppo, realme, OnePlus</string>
+    <string name="steps_oppo">1. Info aplikasi → Penggunaan baterai: izinkan aktivitas latar belakang dan mulai otomatis.\n2. Matikan optimasi baterai untuk SiagaMesh.\n3. Kunci SiagaMesh di daftar aplikasi terbaru.</string>
+    <string name="brand_vivo">Vivo, iQOO</string>
+    <string name="steps_vivo">1. Info aplikasi → Baterai: izinkan konsumsi daya tinggi di latar belakang.\n2. i Manager → Manajer aplikasi → Mulai otomatis: nyalakan SiagaMesh.\n3. Kunci SiagaMesh di daftar aplikasi terbaru.</string>
+    <string name="brand_transsion">Infinix, Tecno, itel</string>
+    <string name="steps_transsion">1. Phone Master → Mulai otomatis: nyalakan SiagaMesh.\n2. Info aplikasi → Baterai: pilih Tanpa batasan.\n3. Kunci SiagaMesh di daftar aplikasi terbaru.</string>
+    <string name="brand_samsung">Samsung</string>
+    <string name="steps_samsung">1. Info aplikasi → Baterai: pilih Tidak dibatasi.\n2. Pengaturan → Perawatan perangkat → Baterai → Batas penggunaan latar: pastikan SiagaMesh tidak ada di daftar aplikasi tidur.</string>
+    <string name="brand_huawei">Huawei, Honor</string>
+    <string name="steps_huawei">1. Pengaturan → Baterai → Peluncuran aplikasi: matikan Kelola otomatis untuk SiagaMesh, lalu nyalakan semua pilihan.\n2. Kunci SiagaMesh di daftar aplikasi terbaru.</string>
+    <string name="brand_other">HP ini</string>
+    <string name="steps_other">1. Ketuk Izinkan jalan di latar di atas.\n2. Info aplikasi → Baterai: pilih Tanpa batasan bila ada.\n3. Bila ada pilihan Mulai otomatis, nyalakan.</string>
+
+    <!-- Undangan di sekitar -->
+    <string name="invite_nearby">Undang HP di sekitar</string>
+    <string name="invite_nearby_body">Undang orang di dekatmu tanpa QR. HP mereka harus menjalankan SiagaMesh dan tersambung langsung ke HP ini.</string>
+    <string name="invite_nearby_pick">Pilih HP yang diundang</string>
+    <string name="invite_nearby_row">%1$s (kode %2$s)</string>
+    <string name="invite_nearby_none">Belum ada HP SiagaMesh lain yang tersambung langsung. Dekatkan HP, tunggu beberapa detik, lalu coba lagi.</string>
+    <string name="invite_sent">Undangan dikirim ke %1$s.\n\nKode konfirmasi: %2$s\n\nMinta orang itu mencocokkan kode di HP-nya. Bila tidak muncul atau berbeda, undangan tidak sampai ke HP yang benar.</string>
+    <string name="invite_failed_mesh">Mesh mati. Nyalakan mesh dan Bluetooth, lalu coba lagi.</string>
+    <string name="invite_failed_gone">HP itu sudah tidak tersambung. Dekatkan HP, lalu coba lagi.</string>
+    <string name="invite_in_title">Undangan grup</string>
+    <string name="invite_in_text">%1$s (kode HP %2$s) mengundangmu ke grup %3$s.</string>
+    <string name="invite_code_label">Kode konfirmasi</string>
+    <string name="invite_code_hint">Kode yang sama tampil di HP pengundang. Bila berbeda, tolak undangan ini.</string>
+    <string name="invite_accept">Terima dan gabung</string>
+    <string name="invite_decline">Tolak</string>
+    <string name="incoming_invite">%1$s mengundangmu ke grup %2$s. Ketuk untuk menjawab.</string>
+    <string name="channel_invite">Undangan grup</string>
+    <string name="channel_invite_desc">Undangan masuk grup dari HP di sekitar.</string>
+    <string name="notif_invite_title">Undangan grup %1$s</string>
+    <string name="notif_invite_text">Dari %1$s. Ketuk untuk menjawab.</string>
+    <string name="permission_status_no_notif">Bluetooth sudah diizinkan. Notifikasi belum: alarm SOS tetap berbunyi, tapi tanpa pemberitahuan.</string>
 </resources>

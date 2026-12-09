@@ -50,17 +50,12 @@ object Bodies {
         )
     }
 
-    /** Ack membawa msgId pesan yang dikonfirmasi. */
+    /** Ack membawa msgId pesan yang dikonfirmasi. Ikut di-relay supaya sampai ke pengirim yang jauh. */
     fun ack(senderId: String, groupId: String, ackedMsgId: Long, now: Long): Packet =
-        Packet(PacketType.ACK, 0, newMsgId(), senderId, groupId, now, ByteBuffer.allocate(8).putLong(ackedMsgId).array())
+        Packet(PacketType.ACK, Packet.DEFAULT_TTL, newMsgId(), senderId, groupId, now, ByteBuffer.allocate(8).putLong(ackedMsgId).array())
 
     fun readAck(packet: Packet): Long? =
         if (packet.body.size == 8) ByteBuffer.wrap(packet.body).getLong() else null
-
-    fun sos(senderId: String, groupId: String, name: String, now: Long): Packet =
-        Packet(PacketType.SOS, Packet.DEFAULT_TTL, newMsgId(), senderId, groupId, now, name.toByteArray(Charsets.UTF_8))
-
-    fun readSos(packet: Packet): String = String(packet.body, Charsets.UTF_8)
 
     fun absen(senderId: String, groupId: String, ownerName: String, now: Long): Packet =
         Packet(PacketType.ABSEN, Packet.DEFAULT_TTL, newMsgId(), senderId, groupId, now, ownerName.toByteArray(Charsets.UTF_8))

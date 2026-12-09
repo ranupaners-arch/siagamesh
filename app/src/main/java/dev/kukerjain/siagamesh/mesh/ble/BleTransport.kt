@@ -11,6 +11,7 @@ import android.bluetooth.BluetoothGattServerCallback
 import android.bluetooth.BluetoothGattService
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
+import android.bluetooth.BluetoothStatusCodes
 import android.bluetooth.le.AdvertiseCallback
 import android.bluetooth.le.AdvertiseData
 import android.bluetooth.le.AdvertiseSettings
@@ -43,12 +44,17 @@ interface TransportListener {
     fun onLinkDown(linkId: String)
 
     fun onPacket(linkId: String, packet: Packet)
+
+    /** Iklan BLE berhasil ([ok] = true) atau tidak didukung / gagal terus. */
+    fun onAdvertisingChanged(ok: Boolean)
 }
 
 /**
  * Transport BLE: tiap HP sekaligus peripheral (advertise + GATT server) dan central (scan + GATT client).
  *
  * Aturan agar tidak terjadi dua koneksi per pasangan: HP dengan ID lebih besar yang memulai koneksi.
+ * Pengecualian: HP yang tidak bisa memancarkan iklan tidak akan pernah ditemukan, jadi ia yang
+ * memulai koneksi ke semua HP yang ia lihat.
  * Satu koneksi membawa dua arah: client menulis ke [RX_UUID], server mengirim notifikasi lewat [TX_UUID].
  *
  * Izin runtime dan status Bluetooth diperiksa pemanggil sebelum [start].
@@ -65,6 +71,8 @@ class BleTransport(
         val queue = ArrayDeque<ByteArray>()
         var busy = false
         var ready = false
+        /** Berapa kali berturut-turut kirim ditolak (API lama tidak membedakan sibuk dan gagal). */
+        var busyStrikes = 0
         var payload = DEFAULT_PAYLOAD
         var gatt: BluetoothGatt? = null
         var device: BluetoothDevice? = null
@@ -84,6 +92,11 @@ class BleTransport(
     private val serverLinks = HashMap<String, Link>()
     private val retryAt = HashMap<String, Long>()
     private var started = false
+    /** false bila HP ini tidak bisa memancarkan iklan; lihat aturan koneksi di atas. */
+    private var advertising = false
+    private var advertiseFailures = 0
+    private var lastScanResultAt = 0L
+    private var lastScanStartAt = 0L
 
     // ---- siklus hidup ----
 
@@ -96,10 +109,40 @@ class BleTransport(
         scanner = ad.bluetoothLeScanner
         if (scanner == null) return false
         started = true
+        lastScanResultAt = System.currentTimeMillis()
         openServer()
-        startAdvertising()
+        // Dianggap bisa beriklan sampai terbukti gagal, supaya aturan koneksi tidak goyah di awal.
+        advertising = advertiser != null && server != null
+        listener.onAdvertisingChanged(advertising)
+        if (advertising) startAdvertising()
         startScan()
+        handler.postDelayed(watchdog, WATCHDOG_MS)
         return true
+    }
+
+    /**
+     * Scan atau iklan BLE kadang berhenti diam-diam (OEM, stack Bluetooth macet). Bila lama
+     * tidak ada hasil scan dan tidak ada koneksi, nyalakan ulang keduanya.
+     */
+    private val watchdog = object : Runnable {
+        override fun run() {
+            if (!started) return
+            val now = System.currentTimeMillis()
+            val idle = clientLinks.isEmpty() && serverLinks.isEmpty()
+            if (idle && now - lastScanResultAt > SCAN_STALE_MS && now - lastScanStartAt > SCAN_STALE_MS) {
+                Log.w(TAG, "Watchdog: tidak ada hasil scan, nyalakan ulang scan dan iklan")
+                try { scanner?.stopScan(scanCallback) } catch (e: RuntimeException) { Log.w(TAG, "stopScan", e) }
+                startScan()
+                if (advertiser != null && server != null) restartAdvertising()
+            }
+            handler.postDelayed(this, WATCHDOG_MS)
+        }
+    }
+
+    private fun setAdvertising(ok: Boolean) {
+        if (advertising == ok) return
+        advertising = ok
+        listener.onAdvertisingChanged(ok)
     }
 
     fun stop() {
@@ -117,6 +160,7 @@ class BleTransport(
         advertiser = null
         txChar = null
         retryAt.clear()
+        handler.removeCallbacks(watchdog)
     }
 
     // ---- kirim ----
@@ -141,48 +185,73 @@ class BleTransport(
     private fun pump(link: Link) {
         if (link.busy || link.queue.isEmpty() || !link.ready) return
         val chunk = link.queue.peek() ?: return
-        val ok = if (link.gatt != null) writeClient(link, chunk) else notifyServer(link, chunk)
-        if (ok) {
-            link.queue.poll()
-            link.busy = true
-        } else {
-            Log.w(TAG, "Kirim gagal, tutup ${link.id}")
-            dropLink(link)
+        when (if (link.gatt != null) writeClient(link, chunk) else notifyServer(link, chunk)) {
+            Send.OK -> {
+                link.queue.poll()
+                link.busy = true
+                link.busyStrikes = 0
+            }
+            // Android 13+: operasi GATT sebelumnya belum selesai. Coba lagi sebentar lagi, jangan putuskan.
+            Send.BUSY -> {
+                link.busy = true
+                handler.postDelayed({
+                    link.busy = false
+                    if (link.ready) pump(link)
+                }, BUSY_RETRY_MS)
+            }
+            Send.FAIL -> {
+                Log.w(TAG, "Kirim gagal, tutup ${link.id}")
+                dropLink(link)
+            }
         }
     }
 
+    private enum class Send { OK, BUSY, FAIL }
+
+    private fun status(code: Int): Send = when (code) {
+        BluetoothStatusCodes.SUCCESS -> Send.OK
+        BluetoothStatusCodes.ERROR_GATT_WRITE_REQUEST_BUSY -> Send.BUSY
+        else -> Send.FAIL
+    }
+
     @Suppress("DEPRECATION")
-    private fun writeClient(link: Link, chunk: ByteArray): Boolean {
-        val gatt = link.gatt ?: return false
-        val rx = link.rx ?: return false
+    private fun writeClient(link: Link, chunk: ByteArray): Send {
+        val gatt = link.gatt ?: return Send.FAIL
+        val rx = link.rx ?: return Send.FAIL
         return try {
             if (Build.VERSION.SDK_INT >= 33) {
-                gatt.writeCharacteristic(rx, chunk, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) ==
-                    BluetoothGatt.GATT_SUCCESS
+                status(gatt.writeCharacteristic(rx, chunk, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT))
             } else {
                 rx.writeType = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
                 rx.value = chunk
-                gatt.writeCharacteristic(rx)
+                // Android 12 ke bawah: false bisa berarti sibuk maupun gagal; anggap sibuk sekali dulu.
+                if (gatt.writeCharacteristic(rx)) Send.OK else busyOrFail(link)
             }
         } catch (e: RuntimeException) {
-            false
+            Send.FAIL
         }
     }
 
+    /** Untuk API lama yang hanya memberi true/false: izinkan beberapa kali "sibuk" sebelum dianggap gagal. */
+    private fun busyOrFail(link: Link): Send {
+        link.busyStrikes++
+        return if (link.busyStrikes <= MAX_BUSY_STRIKES) Send.BUSY else Send.FAIL
+    }
+
     @Suppress("DEPRECATION")
-    private fun notifyServer(link: Link, chunk: ByteArray): Boolean {
-        val srv = server ?: return false
-        val tx = txChar ?: return false
-        val dev = link.device ?: return false
+    private fun notifyServer(link: Link, chunk: ByteArray): Send {
+        val srv = server ?: return Send.FAIL
+        val tx = txChar ?: return Send.FAIL
+        val dev = link.device ?: return Send.FAIL
         return try {
             if (Build.VERSION.SDK_INT >= 33) {
-                srv.notifyCharacteristicChanged(dev, tx, false, chunk) == BluetoothGatt.GATT_SUCCESS
+                status(srv.notifyCharacteristicChanged(dev, tx, false, chunk))
             } else {
                 tx.value = chunk
-                srv.notifyCharacteristicChanged(dev, tx, false)
+                if (srv.notifyCharacteristicChanged(dev, tx, false)) Send.OK else busyOrFail(link)
             }
         } catch (e: RuntimeException) {
-            false
+            Send.FAIL
         }
     }
 
@@ -243,9 +312,28 @@ class BleTransport(
     }
 
     private val advertiseCallback = object : AdvertiseCallback() {
+        override fun onStartSuccess(settingsInEffect: AdvertiseSettings?) {
+            handler.post {
+                advertiseFailures = 0
+                setAdvertising(true)
+            }
+        }
+
         override fun onStartFailure(errorCode: Int) {
             // ALREADY_STARTED (3) wajar saat restart cepat.
-            if (errorCode != ADVERTISE_FAILED_ALREADY_STARTED) Log.w(TAG, "Advertise gagal: $errorCode")
+            if (errorCode == ADVERTISE_FAILED_ALREADY_STARTED) return
+            Log.w(TAG, "Advertise gagal: $errorCode")
+            handler.post {
+                if (!started) return@post
+                if (errorCode == ADVERTISE_FAILED_FEATURE_UNSUPPORTED) {
+                    setAdvertising(false)
+                    return@post
+                }
+                // Gagal sementara (terlalu banyak pengiklan, galat internal): coba lagi dengan jeda.
+                advertiseFailures++
+                if (advertiseFailures >= 3) setAdvertising(false)
+                handler.postDelayed({ if (started) startAdvertising() }, minOf(30_000L, 3_000L * advertiseFailures))
+            }
         }
     }
 
@@ -255,6 +343,7 @@ class BleTransport(
         val sc = scanner ?: return
         val filter = ScanFilter.Builder().setServiceUuid(ParcelUuid(SERVICE_UUID)).build()
         val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_BALANCED).build()
+        lastScanStartAt = System.currentTimeMillis()
         try {
             sc.startScan(listOf(filter), settings, scanCallback)
         } catch (e: RuntimeException) {
@@ -268,7 +357,10 @@ class BleTransport(
             if (idBytes.size != Packet.ID_BYTES) return
             val peerId = PacketCodec.bytesToHex(idBytes)
             val device = result.device
-            handler.post { onScanned(peerId, device) }
+            handler.post {
+                lastScanResultAt = System.currentTimeMillis()
+                onScanned(peerId, device)
+            }
         }
 
         override fun onScanFailed(errorCode: Int) {
@@ -279,8 +371,13 @@ class BleTransport(
     private fun onScanned(peerId: String, device: BluetoothDevice) {
         if (!started || peerId == localId) return
         listener.onPeerSighted(peerId)
-        if (localId < peerId) return // peer yang memulai
+        // Peer yang memulai, kecuali kita tidak bisa beriklan sehingga peer tak bisa menemukan kita.
+        if (localId < peerId && advertising) return
         if (clientLinks.values.any { it.peerId == peerId }) return
+        // Sudah tersambung lewat arah sebaliknya (peer menyambung ke server kita).
+        if (serverLinks.values.any { it.ready && it.device?.address == device.address }) return
+        // Sisakan slot untuk koneksi masuk; Android membatasi total sekitar 7 koneksi.
+        if (clientLinks.size >= MAX_CLIENT_LINKS) return
         if (System.currentTimeMillis() < (retryAt[peerId] ?: 0)) return
         connect(peerId, device)
     }
@@ -378,7 +475,7 @@ class BleTransport(
     @Suppress("DEPRECATION")
     private fun writeCccd(gatt: BluetoothGatt, cccd: BluetoothGattDescriptor): Boolean = try {
         if (Build.VERSION.SDK_INT >= 33) {
-            gatt.writeDescriptor(cccd, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE) == BluetoothGatt.GATT_SUCCESS
+            gatt.writeDescriptor(cccd, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE) == BluetoothStatusCodes.SUCCESS
         } else {
             cccd.value = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
             gatt.writeDescriptor(cccd)
@@ -488,6 +585,11 @@ class BleTransport(
         private const val REQUEST_MTU = 247
         private const val SETUP_TIMEOUT_MS = 15_000L
         private const val RETRY_DELAY_MS = 5_000L
+        private const val MAX_CLIENT_LINKS = 4
+        private const val BUSY_RETRY_MS = 50L
+        private const val MAX_BUSY_STRIKES = 5
+        private const val WATCHDOG_MS = 60_000L
+        private const val SCAN_STALE_MS = 120_000L
 
         val SERVICE_UUID: UUID = UUID.fromString("7d1f0a10-5a1a-4c3e-9b8e-3a6e51a9e001")
         val RX_UUID: UUID = UUID.fromString("7d1f0a10-5a1a-4c3e-9b8e-3a6e51a9e002")
